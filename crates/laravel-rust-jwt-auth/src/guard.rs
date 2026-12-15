@@ -236,7 +236,7 @@ where
 {
     type User = P::User;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<P::User>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<P::User>> {
         JwtGuard::user(self, request).await
     }
 }
