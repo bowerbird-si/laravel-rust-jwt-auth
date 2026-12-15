@@ -1,8 +1,17 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    fmt::Write as _,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
+    time::Duration,
+};
 
 use async_trait::async_trait;
 use laravel::cache::Repository;
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use tokio::sync::Mutex;
 
 use crate::{
     Clock, CoreConfig, Error, Payload,
@@ -68,12 +77,13 @@ impl AsyncBlacklistStorage for AsyncInMemoryStorage {
     }
 }
 
-const GENERATION_KEY: &str = "jwt:blacklist-generation";
+const GENERATION_KEY: &str = "jwt:bl:v1:gen";
 const LONG_TTL: Duration = Duration::from_secs(100 * 365 * 24 * 60 * 60);
 
-#[derive(Serialize, Deserialize)]
+#[derive(PartialEq, Eq, Serialize, Deserialize)]
 enum Entry {
     GraceUntil(i64),
+    Revoked,
     Forever,
 }
 
@@ -84,30 +94,94 @@ enum Entry {
 #[non_exhaustive]
 pub struct CacheBlacklistStorage {
     repository: Repository,
+    initialized: AtomicBool,
+    initialize: Mutex<()>,
 }
 
 impl CacheBlacklistStorage {
     /// Uses the selected Laravel cache store for PHP blacklist operations.
     pub fn new(repository: Repository) -> Self {
-        Self { repository }
+        Self {
+            repository,
+            initialized: AtomicBool::new(false),
+            initialize: Mutex::new(()),
+        }
     }
 
-    async fn key(&self, key: &str) -> Result<String, Error> {
+    /// Verifies the configured storage retains a shared blacklist generation.
+    ///
+    /// ```no_run
+    /// # async fn initialize(repository: laravel::cache::Repository) -> Result<(), laravel_rust_jwt_auth::Error> {
+    /// let storage = laravel_rust_jwt_auth::CacheBlacklistStorage::new(repository);
+    /// storage.init().await?;
+    /// # Ok(())
+    /// # }
+    /// ```
+    pub async fn init(&self) -> Result<(), Error> {
+        self.ensure_generation().await.map(|_| ())
+    }
+
+    async fn read_generation(&self) -> Result<Option<String>, Error> {
         let generation: Option<String> = self
             .repository
             .get(GENERATION_KEY)
             .await
             .map_err(|_| Error::Storage)?;
-        Ok(match generation {
-            Some(generation) => format!("jwt:blacklist:{generation}:{key}"),
-            None => format!("jwt:blacklist:{key}"),
-        })
+        if generation
+            .as_ref()
+            .is_some_and(|value| value.len() != 32 || !value.bytes().all(|byte| byte.is_ascii_hexdigit()))
+        {
+            return Err(Error::Storage);
+        }
+        Ok(generation)
     }
+
+    async fn ensure_generation(&self) -> Result<String, Error> {
+        // Take the snapshot before reading. An already initialized instance must
+        // reject a miss, even if a concurrent process can initialize its own store.
+        let initialized = self.initialized.load(Ordering::Acquire);
+        if let Some(generation) = self.read_generation().await? {
+            self.initialized.store(true, Ordering::Release);
+            return Ok(generation);
+        }
+        if initialized {
+            return Err(Error::Storage);
+        }
+
+        let _initializing = self.initialize.lock().await;
+        if self.initialized.load(Ordering::Acquire) {
+            return self.read_generation().await?.ok_or(Error::Storage);
+        }
+
+        let generation = new_generation()?;
+        self.repository
+            .add(GENERATION_KEY, generation, LONG_TTL)
+            .await
+            .map_err(|_| Error::Storage)?;
+        self.initialized.store(true, Ordering::Release);
+        self.read_generation().await?.ok_or(Error::Storage)
+    }
+
+    async fn key(&self, key: &str) -> Result<String, Error> {
+        let generation = self.ensure_generation().await?;
+        let mut storage_key = format!("jwt:bl:v1:{generation}:");
+        for byte in Sha256::digest(key.as_bytes()) {
+            write!(storage_key, "{byte:02x}").map_err(|_| Error::Storage)?;
+        }
+        Ok(storage_key)
+    }
+}
+
+fn new_generation() -> Result<String, Error> {
+    let mut generation = [0; 16];
+    getrandom::fill(&mut generation).map_err(|_| Error::Randomness)?;
+    Ok(format!("{:032x}", u128::from_be_bytes(generation)))
 }
 
 fn stored(entry: BlacklistEntry) -> Result<Entry, Error> {
     match entry {
         BlacklistEntry::Forever => Ok(Entry::Forever),
+        BlacklistEntry::Revoked => Ok(Entry::Revoked),
         BlacklistEntry::GraceUntil(deadline) => Ok(Entry::GraceUntil(deadline)),
         _ => Err(Error::Storage),
     }
@@ -133,8 +207,9 @@ impl AsyncBlacklistStorage for CacheBlacklistStorage {
 
     async fn put_forever(&self, key: &str, entry: BlacklistEntry) -> Result<(), Error> {
         let key = self.key(key).await?;
+        let entry = stored(entry)?;
         self.repository
-            .put(&key, stored(entry)?, LONG_TTL)
+            .put(&key, &entry, LONG_TTL)
             .await
             .map_err(|_| Error::Storage)?;
         // A discard store acknowledges put while retaining nothing.
@@ -143,7 +218,7 @@ impl AsyncBlacklistStorage for CacheBlacklistStorage {
             .get::<Entry>(&key)
             .await
             .map_err(|_| Error::Storage)?
-            .is_none()
+            != Some(entry)
         {
             return Err(Error::Storage);
         }
@@ -158,6 +233,7 @@ impl AsyncBlacklistStorage for CacheBlacklistStorage {
             .map_err(|_| Error::Storage)?;
         Ok(record.map(|entry| match entry {
             Entry::Forever => BlacklistEntry::Forever,
+            Entry::Revoked => BlacklistEntry::Revoked,
             Entry::GraceUntil(deadline) => BlacklistEntry::GraceUntil(deadline),
         }))
     }
@@ -170,14 +246,18 @@ impl AsyncBlacklistStorage for CacheBlacklistStorage {
     }
 
     async fn flush(&self) -> Result<(), Error> {
-        // Rotate the namespace so other data on the same cache store survives a clear.
-        let mut generation = [0; 16];
-        getrandom::fill(&mut generation).map_err(|_| Error::Randomness)?;
-        let generation = format!("{:032x}", u128::from_be_bytes(generation));
+        // Clearing revocations is an explicit administrative action.
+        let _initializing = self.initialize.lock().await;
+        let generation = new_generation()?;
         self.repository
-            .put(GENERATION_KEY, generation, LONG_TTL)
+            .put(GENERATION_KEY, &generation, LONG_TTL)
             .await
-            .map_err(|_| Error::Storage)
+            .map_err(|_| Error::Storage)?;
+        if self.read_generation().await?.as_ref() != Some(&generation) {
+            return Err(Error::Storage);
+        }
+        self.initialized.store(true, Ordering::Release);
+        Ok(())
     }
 }
 
@@ -281,23 +361,32 @@ impl AsyncBlacklist {
         force_forever: bool,
     ) -> Result<(), Error> {
         let key = self.key(payload)?;
-        let (entry, ttl) = if force_forever {
-            (BlacklistEntry::Forever, None)
-        } else {
-            self.record(payload)?
-        };
+        if force_forever {
+            // Claim the token immediately before upgrading retention. An existing
+            // entry belongs to a different refresh or invalidation.
+            if !self
+                .storage
+                .add_if_absent(key, BlacklistEntry::Revoked, None)
+                .await?
+            {
+                return Err(Error::TokenBlacklisted);
+            }
+            return self.storage.put_forever(key, BlacklistEntry::Forever).await;
+        }
+        let (entry, ttl) = self.record(payload)?;
         if self.storage.add_if_absent(key, entry, ttl).await? {
             return Ok(());
         }
-        match self.storage.get(key).await? {
-            Some(existing) if !self.is_revoked(existing) => {
-                if entry == BlacklistEntry::Forever {
-                    self.storage.put_forever(key, entry).await?;
-                }
-                Ok(())
-            }
-            _ => Err(Error::TokenBlacklisted),
+        if self.grace != 0
+            && self
+                .storage
+                .get(key)
+                .await?
+                .is_some_and(|existing| !self.is_revoked(existing))
+        {
+            return Ok(());
         }
+        Err(Error::TokenBlacklisted)
     }
 
     fn is_revoked(&self, entry: BlacklistEntry) -> bool {

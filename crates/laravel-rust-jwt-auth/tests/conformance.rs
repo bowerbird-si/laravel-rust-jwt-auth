@@ -4,26 +4,28 @@
 use std::{
     sync::{
         Arc,
-        atomic::{AtomicI64, Ordering},
+        atomic::{AtomicI64, AtomicUsize, Ordering},
     },
     time::Duration,
 };
 
 use laravel::{
     Application,
-    auth::{Authenticatable, Authenticate, Authenticated, UserProvider},
+    auth::{Auth, Authenticatable, Authenticate, Authenticated, UserProvider},
     axum::{body::Body, http},
     config::Env,
-    crypt::Encrypter,
+    container::Inject,
     hash::PasswordHash,
-    http::{Middleware, Next, Request, Response},
+    http::{__extract, Middleware, Next, Request, Response},
     testing::MakesHttpRequests,
 };
+use laravel_rust_core::cookie::Cookie;
+use laravel_rust_http::{auth::RequestUser, cookie::EncryptCookies};
 use laravel_rust_jwt_auth::{
     AsyncBlacklist, AsyncBlacklistStorage, AuthHeaders, BlacklistEntry, CacheBlacklistStorage, Clock,
-    CoreConfig, Error, JwtAuthServiceProvider, JwtAuthenticate, JwtAuthenticateAndRenew, JwtCheck, JwtClaims,
-    JwtConfig, JwtGuard, JwtManager, JwtRefreshToken, JwtSubject, LaravelRequestParser, ParserChain, Payload,
-    RefreshOptions, Secret, Token,
+    CoreConfig, Error, FixedClock, JwtAuthServiceProvider, JwtAuthenticate, JwtAuthenticateAndRenew,
+    JwtCheck, JwtClaims, JwtConfig, JwtGuard, JwtManager, JwtRefreshToken, JwtSubject, LaravelRequestParser,
+    ParserChain, Payload, RefreshOptions, Secret, Token,
 };
 use serde_json::{Map, Value, json};
 
@@ -112,24 +114,36 @@ fn config() -> JwtConfig {
 }
 
 fn app(config: JwtConfig, clock: Arc<TestClock>) -> Application {
+    app_with_provider(
+        JwtAuthServiceProvider::<Users>::new()
+            .with_config(config)
+            .with_clock(clock),
+    )
+}
+
+#[derive(Default)]
+struct HandlerCalls(AtomicUsize);
+
+fn app_with_provider(provider: JwtAuthServiceProvider<Users>) -> Application {
     Application::configure()
         .replace_env(
             [
                 ("APP_KEY", "01234567890123456789012345678901"),
                 ("CACHE_STORE", "memory"),
+                ("APP_ENV", "testing"),
                 ("BCRYPT_ROUNDS", "4"),
             ]
             .into_iter()
             .collect(),
         )
         .with_providers(|providers| {
-            providers.add(
-                JwtAuthServiceProvider::<Users>::new()
-                    .with_config(config)
-                    .with_clock(clock),
-            );
+            providers.add(provider);
+        })
+        .with_auth(|auth, _| {
+            auth.session::<Users>();
         })
         .with_services(|services| {
+            services.singleton::<HandlerCalls, _, _>(|_| async { Ok(HandlerCalls::default()) });
             services.singleton::<Users, _, _>(|_| async {
                 let password = laravel::hash::make(PASSWORD).await?;
                 Ok(Users(User {
@@ -139,7 +153,61 @@ fn app(config: JwtConfig, clock: Arc<TestClock>) -> Application {
             });
         })
         .with_routing(|routing, _| {
+            routing.web(|routes| {
+                routes
+                    .get("/cached-auth", who_model)
+                    .middleware(CacheSessionPrincipal)
+                    .middleware(JwtAuthenticate::<Users>::new());
+                routes
+                    .get("/cached-check", who_model)
+                    .middleware(CacheSessionPrincipal)
+                    .middleware(JwtCheck::<Users>::new());
+                routes
+                    .get("/cached-renew", who_model)
+                    .middleware(CacheSessionPrincipal)
+                    .middleware(JwtAuthenticateAndRenew::<Users>::new());
+            });
             routing.routes(|routes| {
+                routes
+                    .get("/native-cookie", send_native_cookie)
+                    .middleware(EncryptCookies::default());
+                routes
+                    .get("/stale-claims", optional)
+                    .middleware(JwtAuthenticate::<Users>::new())
+                    .middleware(RemoveJwtHeader {
+                        use_invalid_token: false,
+                    })
+                    .middleware(JwtCheck::<Users>::new());
+                routes
+                    .get("/stale-invalid-claims", optional)
+                    .middleware(JwtAuthenticate::<Users>::new())
+                    .middleware(RemoveJwtHeader {
+                        use_invalid_token: true,
+                    })
+                    .middleware(JwtCheck::<Users>::new());
+                routes
+                    .post("/effect", effect)
+                    .middleware(JwtAuthenticateAndRenew::<Users>::new());
+                routes
+                    .get("/renew-bad", || async {
+                        Response::new("bad request").with_status(400)
+                    })
+                    .middleware(JwtAuthenticateAndRenew::<Users>::new());
+                routes
+                    .get("/renew-failed", || async {
+                        Response::new("failure").with_status(500)
+                    })
+                    .middleware(JwtAuthenticateAndRenew::<Users>::new());
+                routes
+                    .get("/refresh-bad", || async {
+                        Response::new("bad request").with_status(400)
+                    })
+                    .middleware(JwtRefreshToken::<Users>::new());
+                routes
+                    .get("/refresh-failed", || async {
+                        Response::new("failure").with_status(500)
+                    })
+                    .middleware(JwtRefreshToken::<Users>::new());
                 routes
                     .get("/who", who)
                     .middleware(JwtAuthenticate::<Users>::new());
@@ -165,6 +233,64 @@ fn app(config: JwtConfig, clock: Arc<TestClock>) -> Application {
             });
         })
         .create()
+}
+
+struct CacheSessionPrincipal;
+
+impl Middleware for CacheSessionPrincipal {
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+        let session_user = User {
+            password: None,
+            model: "session user",
+        };
+        let auth: Auth<User> = match __extract(&mut request).await {
+            Ok(auth) => auth,
+            Err(response) => return Ok(*response),
+        };
+        auth.login(&session_user).await?;
+        assert_eq!(auth.user().await?.unwrap().model, "session user");
+        RequestUser::insert(request.extensions_mut(), session_user);
+        Ok(next.run(request).await)
+    }
+}
+
+async fn who_model(auth: Auth<User>) -> laravel::Result<&'static str> {
+    Ok(auth.user().await?.unwrap().model)
+}
+
+struct RemoveJwtHeader {
+    use_invalid_token: bool,
+}
+
+impl Middleware for RemoveJwtHeader {
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+        assert!(request.extension::<JwtClaims>().is_some());
+        if self.use_invalid_token {
+            request
+                .headers_mut()
+                .insert("authorization", http::HeaderValue::from_static("Bearer aa.bb.cc"));
+        } else {
+            request.headers_mut().remove("authorization");
+        }
+        Ok(next.run(request).await)
+    }
+}
+
+async fn effect(calls: Inject<HandlerCalls>) -> &'static str {
+    (*calls).0.fetch_add(1, Ordering::Relaxed);
+    "committed"
+}
+
+async fn send_native_cookie(guard: Inject<JwtGuard<Users>>) -> laravel::Result<Response> {
+    let user = User {
+        password: None,
+        model: "App\\Models\\User",
+    };
+    let token = guard
+        .login(&user)
+        .await
+        .map_err(|error| laravel::Error::msg(error.to_string()))?;
+    Ok(Response::new("cookie").with_cookie(Cookie::new("token", token)))
 }
 
 struct LoadInput;
@@ -565,16 +691,36 @@ async fn provider_boot_and_framework_guard() {
 async fn laravel_parser_sources_and_encrypted_cookies() {
     let mut config = config();
     config.core.decrypt_cookies = true;
-    config.core.cookie_key_name = "jwt-cookie".into();
     let app = app(config, Arc::new(TestClock(AtomicI64::new(NOW))));
-    let token = token(&app).await;
-    let encrypter: &Encrypter = app.encrypter().unwrap();
-    let encrypted = encrypter.encrypt_string(&token).unwrap();
+    let jwt = token(&app).await;
+    let native = app.get("/native-cookie").await;
+    let encrypted = laravel_rust_core::cookie::parse_set_cookie(
+        &http::HeaderValue::from_str(native.header("Set-Cookie").unwrap()).unwrap(),
+    )
+    .unwrap();
     assert_eq!(
-        app.get("/who").cookie("jwt-cookie", encrypted).await.status(),
+        app.get("/who").cookie("token", encrypted.value()).await.status(),
         200
     );
-    assert_eq!(app.get("/who").cookie("jwt-cookie", &token).await.status(), 401);
+    assert_eq!(app.get("/who").cookie("token", &jwt).await.status(), 401);
+    app.scope(async || {
+        let mut policy = CoreConfig::default();
+        policy.decrypt_cookies = true;
+        policy.cookie_key_name = "another-cookie".into();
+        let parser = LaravelRequestParser::new(policy);
+        for value in [encrypted.value(), "invalid-ciphertext"] {
+            let request = Request::from_http(
+                http::Request::builder()
+                    .uri("/")
+                    .header("Cookie", format!("another-cookie={value}"))
+                    .body(Body::empty())
+                    .unwrap(),
+            );
+            assert_eq!(parser.parse_token(&request), Err(Error::TokenInvalid));
+        }
+    })
+    .await;
+    let token = jwt;
     assert_eq!(app.get(format!("/who?token={token}")).await.status(), 200);
     assert_eq!(app.get(format!("/route/{token}")).await.status(), 200);
     assert_eq!(
@@ -686,4 +832,359 @@ async fn concurrent_refresh_revokes_once() {
         ));
     })
     .await;
+}
+
+#[tokio::test]
+async fn adapter_subject_claims_and_issuer_policy() {
+    let mut config = config();
+    config.core.lock_subject = false;
+    let app = app(config, Arc::new(TestClock(AtomicI64::new(NOW))));
+    app.scope(async || {
+        let guard = laravel::resolve::<JwtGuard<Users>>().await.unwrap();
+        let manager = laravel::resolve::<JwtManager>().await.unwrap();
+        let subject = User {
+            password: None,
+            model: "App\\Models\\User",
+        };
+        let issuer = "https://example.test/login?tracking=private#fragment";
+        let jwt = manager.from_subject(&subject, issuer).unwrap();
+        let payload = manager.decode(&jwt).await.unwrap();
+        assert_eq!(payload.iss(), Some("https://example.test/login"));
+        assert!(!payload.has_key("prv"));
+
+        let mut different_model = payload.claims().clone();
+        different_model.insert(
+            "prv".into(),
+            laravel_rust_jwt_auth::core::subject_model_hash("Other").into(),
+        );
+        let signed = manager.encode(&Payload::new(different_model)).unwrap();
+        assert!(
+            guard
+                .user(&request(Some(signed.as_str())))
+                .await
+                .unwrap()
+                .is_none()
+        );
+
+        for name in ["sub", "prv", "exp", "iat", "nbf", "jti", "iss"] {
+            let extra = Map::from_iter([(name.into(), json!("overridden"))]);
+            assert!(matches!(
+                guard.with_claims(extra.clone()),
+                Err(Error::InvalidClaim)
+            ));
+            assert_eq!(
+                guard.login_with_claims(&subject, extra.clone()).await,
+                Err(Error::InvalidClaim)
+            );
+            assert_eq!(
+                manager.from_subject_with_claims(&subject, issuer, extra),
+                Err(Error::InvalidClaim)
+            );
+        }
+    })
+    .await;
+}
+
+#[test]
+fn env_issuer_audience_migration_and_leeway() {
+    let cfg = JwtConfig::from_env(
+        &[
+            ("JWT_ISSUER", "https://example.test"),
+            ("JWT_AUDIENCE", "accounts,  mobile"),
+            ("JWT_ALLOW_UNBOUND_SUBJECT", "true"),
+            ("JWT_LEEWAY", "3600"),
+        ]
+        .into_iter()
+        .collect(),
+    )
+    .unwrap();
+    let core = cfg.core_config().unwrap();
+    assert_eq!(cfg.expected_issuer.as_deref(), Some("https://example.test"));
+    assert_eq!(core.expected_audiences, ["accounts", "mobile"]);
+    assert!(core.allow_unbound_subject);
+    assert_eq!(core.leeway, laravel_rust_jwt_auth::MAX_LEEWAY_SECS);
+    for value in ["3601", "-1", "invalid"] {
+        let env = [("JWT_LEEWAY", value)].into_iter().collect();
+        assert!(matches!(JwtConfig::from_env(&env), Err(Error::InvalidConfig)));
+    }
+}
+
+#[tokio::test]
+async fn guard_logs_out_expired_but_refreshable_tokens() {
+    let clock = Arc::new(FixedClock::new(NOW));
+    let mut config = config();
+    config.core.ttl = Some(1);
+    let app = app_with_provider(
+        JwtAuthServiceProvider::new()
+            .with_config(config)
+            .with_clock(clock.clone()),
+    );
+    let first = Token::new(token(&app).await).unwrap();
+    let second = Token::new(token(&app).await).unwrap();
+    clock.set(NOW + 61);
+    app.scope(async || {
+        let guard = laravel::resolve::<JwtGuard<Users>>().await.unwrap();
+        for (jwt, force) in [(&first, false), (&second, true)] {
+            guard
+                .logout_request(&request(Some(jwt.as_str())), force)
+                .await
+                .unwrap();
+            assert_eq!(
+                guard.refresh(jwt, RefreshOptions::default()).await,
+                Err(Error::TokenBlacklisted)
+            );
+        }
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn generation_rotation_and_eviction_fail_closed() {
+    let app = setup();
+    app.scope(async || {
+        let repository = laravel::cache::manager().default_store().unwrap();
+        let storage = CacheBlacklistStorage::new(repository.clone());
+        let reader = CacheBlacklistStorage::new(repository.clone());
+        let key = "jwt:bl:v1:gen";
+        storage.init().await.unwrap();
+        let first = repository.get::<String>(key).await.unwrap().unwrap();
+        let crafted = "anything:gen:with:separators";
+        storage
+            .put_forever(crafted, BlacklistEntry::Forever)
+            .await
+            .unwrap();
+        assert_eq!(reader.get(crafted).await.unwrap(), Some(BlacklistEntry::Forever));
+        let digest = "077ca154cab8de11299014674969c9ece03abacf68360b54c50ffa44a707ca07";
+        assert!(
+            repository
+                .get::<String>(&format!("jwt:bl:v1:{first}:{digest}"))
+                .await
+                .unwrap()
+                .is_some()
+        );
+        storage.flush().await.unwrap();
+        let second = repository.get::<String>(key).await.unwrap().unwrap();
+        assert_ne!(first, second);
+        assert!(reader.get(crafted).await.unwrap().is_none());
+        assert!(repository.forget(key).await.unwrap());
+        assert_eq!(reader.get(crafted).await, Err(Error::Storage));
+        assert_eq!(storage.get("anything").await, Err(Error::Storage));
+        assert!(repository.get::<String>(key).await.unwrap().is_none());
+    })
+    .await;
+}
+
+fn boot_app(store: &str, environment: &str, provider: JwtAuthServiceProvider<Users>) -> Application {
+    Application::configure()
+        .replace_env(
+            [("CACHE_STORE", store), ("APP_ENV", environment)]
+                .into_iter()
+                .collect(),
+        )
+        .with_providers(|providers| {
+            providers.add(provider.with_config(config()));
+        })
+        .create()
+}
+
+#[tokio::test]
+async fn blacklist_boot_rejects_nonretaining_and_unapproved_local_stores() {
+    for driver in ["discard", "failover"] {
+        let app = boot_app(
+            driver,
+            "testing",
+            JwtAuthServiceProvider::new().allow_process_local_blacklist(),
+        );
+        let error = app.boot().await.unwrap_err();
+        assert!(error.to_string().contains("retaining cache store"), "{error}");
+    }
+    let app = boot_app("memory", "production", JwtAuthServiceProvider::new());
+    let error = app.boot().await.unwrap_err();
+    assert!(
+        error.to_string().contains("allow_process_local_blacklist"),
+        "{error}"
+    );
+    boot_app(
+        "memory",
+        "production",
+        JwtAuthServiceProvider::new().allow_process_local_blacklist(),
+    )
+    .boot()
+    .await
+    .unwrap();
+    boot_app("memory", "testing", JwtAuthServiceProvider::new())
+        .boot()
+        .await
+        .unwrap();
+
+    let discard = setup()
+        .scope(async || laravel::cache::manager().store("discard").unwrap())
+        .await;
+    let app = boot_app(
+        "memory",
+        "production",
+        JwtAuthServiceProvider::new().with_cache_store(discard),
+    );
+    let error = app.boot().await.unwrap_err();
+    assert!(error.to_string().contains(&Error::Storage.to_string()), "{error}");
+}
+
+#[tokio::test]
+async fn two_applications_share_immediate_blacklist_records_across_clocks() {
+    let store = setup()
+        .scope(async || laravel::cache::manager().default_store().unwrap())
+        .await;
+    let writer_clock = Arc::new(FixedClock::new(NOW - 10));
+    let writer = app_with_provider(
+        JwtAuthServiceProvider::new()
+            .with_config(config())
+            .with_cache_store(store.clone())
+            .with_clock(writer_clock.clone()),
+    );
+    let reader = app_with_provider(
+        JwtAuthServiceProvider::new()
+            .with_config(config())
+            .with_cache_store(store)
+            .with_clock(Arc::new(FixedClock::new(NOW - 5))),
+    );
+    writer.boot().await.unwrap();
+    reader.boot().await.unwrap();
+
+    for refresh in [false, true] {
+        writer_clock.set(NOW - 10);
+        let token = Token::new(token(&writer).await).unwrap();
+        assert_eq!(
+            reader
+                .get("/who")
+                .header("Authorization", format!("Bearer {}", token.as_str()))
+                .await
+                .status(),
+            200
+        );
+        writer_clock.set(NOW);
+        writer
+            .scope(async || {
+                let manager = laravel::resolve::<JwtManager>().await.unwrap();
+                if refresh {
+                    manager.refresh(&token, RefreshOptions::default()).await.unwrap();
+                } else {
+                    manager.invalidate(&token, false).await.unwrap();
+                }
+            })
+            .await;
+        reader
+            .scope(async || {
+                let manager = laravel::resolve::<JwtManager>().await.unwrap();
+                assert_eq!(manager.decode(&token).await, Err(Error::TokenBlacklisted));
+                assert_eq!(
+                    manager.refresh(&token, RefreshOptions::default()).await,
+                    Err(Error::TokenBlacklisted)
+                );
+            })
+            .await;
+    }
+}
+
+#[tokio::test]
+async fn jwt_middleware_replaces_cached_session_principal() {
+    let app = setup();
+    for route in ["/cached-auth", "/cached-check", "/cached-renew"] {
+        let jwt = token(&app).await;
+        let response = app
+            .get(route)
+            .header("Authorization", format!("Bearer {jwt}"))
+            .await;
+        assert_eq!(response.status(), 200, "{route}");
+        assert_eq!(response.text(), "App\\Models\\User", "{route}");
+    }
+}
+
+struct FailingStorage {
+    fail_read: bool,
+}
+
+#[async_trait::async_trait]
+impl AsyncBlacklistStorage for FailingStorage {
+    async fn add_if_absent(&self, _: &str, _: BlacklistEntry, _: Option<u64>) -> Result<bool, Error> {
+        Err(Error::Storage)
+    }
+    async fn put_forever(&self, _: &str, _: BlacklistEntry) -> Result<(), Error> {
+        Err(Error::Storage)
+    }
+    async fn get(&self, _: &str) -> Result<Option<BlacklistEntry>, Error> {
+        if self.fail_read {
+            Err(Error::Storage)
+        } else {
+            Ok(None)
+        }
+    }
+    async fn destroy(&self, _: &str) -> Result<bool, Error> {
+        Err(Error::Storage)
+    }
+    async fn flush(&self) -> Result<(), Error> {
+        Err(Error::Storage)
+    }
+}
+
+#[tokio::test]
+async fn jwt_check_clears_stale_claims_and_reports_storage_outages() {
+    let app = setup();
+    for route in ["/stale-claims", "/stale-invalid-claims"] {
+        let jwt = token(&app).await;
+        let response = app
+            .get(route)
+            .header("Authorization", format!("Bearer {jwt}"))
+            .await;
+        assert_eq!(response.status(), 200);
+        assert_eq!(response.text(), "guest");
+    }
+
+    let app = app_with_provider(
+        JwtAuthServiceProvider::new()
+            .with_config(config())
+            .with_storage(Arc::new(FailingStorage { fail_read: true })),
+    );
+    let jwt = token(&app).await;
+    let response = app
+        .get("/optional")
+        .header("Authorization", format!("Bearer {jwt}"))
+        .await;
+    assert_eq!(response.status(), 503);
+}
+
+#[tokio::test]
+async fn jwt_renewal_fails_before_running_handler_and_omits_headers_on_errors() {
+    let app = app_with_provider(
+        JwtAuthServiceProvider::new()
+            .with_config(config())
+            .with_storage(Arc::new(FailingStorage { fail_read: false })),
+    );
+    let jwt = token(&app).await;
+    let response = app
+        .post("/effect")
+        .header("Authorization", format!("Bearer {jwt}"))
+        .await;
+    assert_eq!(response.status(), 401);
+    app.scope(async || {
+        let calls = laravel::resolve::<HandlerCalls>().await.unwrap();
+        assert_eq!(calls.0.load(Ordering::Relaxed), 0);
+    })
+    .await;
+
+    let app = setup();
+    for (route, status) in [
+        ("/renew-bad", 400),
+        ("/renew-failed", 500),
+        ("/refresh-bad", 400),
+        ("/refresh-failed", 500),
+    ] {
+        let jwt = token(&app).await;
+        let response = app
+            .get(route)
+            .header("Authorization", format!("Bearer {jwt}"))
+            .await;
+        assert_eq!(response.status(), status, "{route}");
+        assert_eq!(response.header("Authorization"), None, "{route}");
+        assert_eq!(response.header("Cache-Control"), None, "{route}");
+    }
 }

@@ -9,7 +9,7 @@ Complete recipes for API login and logout, asymmetric key rotation with `kid`, e
 **Setup:** Register `JwtAuthServiceProvider::<Users>::new()` with your `UserProvider` (where `Users::User` implements both `Authenticatable` and `JwtSubject`).
 
 ```rust
-use laravel::auth::Authenticated;
+use laravel::auth::{Authenticatable, Authenticated};
 use laravel::container::Inject;
 use laravel::http::{Json, Request, StatusCode};
 use laravel_rust_jwt_auth::{
@@ -18,7 +18,7 @@ use laravel_rust_jwt_auth::{
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-#[derive(Deserialize)]
+#[derive(Deserialize, laravel::validation::Validate)]
 struct LoginInput {
     email: String,
     password: String,
@@ -70,7 +70,7 @@ async fn logout(
     }
 }
 
-fn register_auth_routes(routes: &mut laravel::routing::Router) {
+pub fn register_auth_routes(routes: &mut laravel::routing::Router) {
     routes.post("/api/auth/login", login);
     routes
         .get("/api/auth/me", me)
@@ -78,13 +78,11 @@ fn register_auth_routes(routes: &mut laravel::routing::Router) {
     routes
         .post("/api/auth/refresh", || async { StatusCode::NO_CONTENT })
         .middleware(JwtRefreshToken::<Users>::new());
-    routes
-        .post("/api/auth/logout", logout)
-        .middleware(JwtAuthenticate::<Users>::new());
+    routes.post("/api/auth/logout", logout);
 }
 ```
 
-**How it works and pitfalls:** `logout_request(&request, true)` passes `force_forever = true`, bypassing any `JWT_BLACKLIST_GRACE_PERIOD` so the revoked token is rejected immediately. Use `force_forever = false` only when concurrent requests from the same client must finish within the grace window.
+**How it works and pitfalls:** The logout route verifies the token in `logout_request` so clients can revoke expired tokens still inside the refresh window. `logout_request(&request, true)` passes `force_forever = true`, bypassing any `JWT_BLACKLIST_GRACE_PERIOD` so the revoked token is rejected immediately. Use `force_forever = false` only when concurrent requests from the same client must finish within the grace window.
 
 ## 2. Asymmetric signing with `kid` key rotation
 
@@ -99,7 +97,7 @@ use laravel_rust_jwt_auth::{
 };
 use zeroize::Zeroizing;
 
-fn rotating_provider<P: laravel::auth::UserProvider>(
+pub fn rotating_provider<P: laravel::auth::UserProvider>(
     active_private_pem: String,
     active_public_pem: &str,
     previous_public_pem: &str,
@@ -139,15 +137,16 @@ use laravel_rust_jwt_auth::{
     AuthHeaders, Cookies, JwtAuthServiceProvider, JwtConfig, ParserChain,
 };
 
-fn cookie_and_header_provider<P: laravel::auth::UserProvider>(
+pub fn cookie_and_header_provider<P: laravel::auth::UserProvider>(
     mut config: JwtConfig,
 ) -> JwtAuthServiceProvider<P> {
     config.core.decrypt_cookies = true;
     config.core.cookie_key_name = "access_token".to_owned();
 
-    let chain = ParserChain::new(vec![
+    let mut chain = ParserChain::default();
+    chain.set_chain(vec![
         Box::new(AuthHeaders::default()),
-        Box::new(Cookies::new("access_token", true)),
+        Box::new(Cookies::new("access_token")),
     ]);
 
     JwtAuthServiceProvider::<P>::new()
@@ -156,7 +155,7 @@ fn cookie_and_header_provider<P: laravel::auth::UserProvider>(
 }
 ```
 
-**How it works and pitfalls:** When `decrypt_cookies` is `true`, a tampered or unencrypted cookie fails closed with `Error::TokenInvalid`. Always set `HttpOnly`, `Secure`, and `SameSite` attributes when issuing JWT cookies.
+**How it works and pitfalls:** When `decrypt_cookies` is `true`, the adapter decrypts the cookie against its actual name. A tampered, renamed, or unencrypted cookie fails closed with `Error::TokenInvalid`. Always set `HttpOnly`, `Secure`, and `SameSite` attributes when issuing JWT cookies.
 
 ## 4. Deterministic tests with `FixedClock`
 
@@ -170,7 +169,7 @@ use laravel_rust_jwt_auth::{
     AsyncInMemoryStorage, FixedClock, JwtAuthServiceProvider, JwtConfig,
 };
 
-fn test_provider<P: laravel::auth::UserProvider>(
+pub fn test_provider<P: laravel::auth::UserProvider>(
     config: JwtConfig,
 ) -> (JwtAuthServiceProvider<P>, Arc<FixedClock>) {
     let clock = Arc::new(FixedClock::new(1_700_000_000));
@@ -194,36 +193,35 @@ fn test_provider<P: laravel::auth::UserProvider>(
 ```rust
 use std::sync::Arc;
 use laravel_rust_jwt_auth_core::{
-    Algorithm, Blacklist, CoreConfig, InMemoryStorage, JwtSigner, JwtVerifier, Manager,
-    Payload, RefreshOptions, Secret, SigningKey, SystemClock,
+    Algorithm, Clock, CoreConfig, FixedClock, InMemoryStorage, JwtSigner, JwtVerifier, Manager,
+    Payload, RefreshOptions, Secret, SigningKey, subject_model_hash,
 };
-use serde_json::{Map, Value, json};
+use serde_json::{Map, json};
 
-fn standalone_roundtrip() -> Result<(), laravel_rust_jwt_auth_core::Error> {
-    let clock = Arc::new(SystemClock);
+pub fn standalone_roundtrip() -> Result<(), laravel_rust_jwt_auth_core::Error> {
+    let clock = Arc::new(FixedClock::new(1_700_000_000));
     let config = CoreConfig::default();
     let key = SigningKey::from_secret(
         Algorithm::HS256,
-        Secret::new(b"example-32-byte-secret-key-01234".to_vec()),
+        Secret::new([b'x'; 32]),
     )?;
     let verifier = JwtVerifier::new(key.verifying_key());
     let signer = JwtSigner::new(key);
     let storage = Arc::new(InMemoryStorage::new(clock.clone()));
-    let blacklist = Blacklist::new(storage, clock.clone(), config.blacklist_grace_period, config.refresh_ttl);
-    let manager = Manager::new(signer, verifier, blacklist, config, clock);
-
-    let now = SystemClock.now_unix();
+    let now = clock.now_unix();
+    let manager = Manager::new(config, signer, verifier, storage, clock)?;
     let mut claims = Map::new();
     claims.insert("iss".into(), json!("https://service.example.test"));
     claims.insert("iat".into(), json!(now));
     claims.insert("nbf".into(), json!(now));
     claims.insert("exp".into(), json!(now + 3600));
     claims.insert("sub".into(), json!("42"));
+    claims.insert("prv".into(), json!(subject_model_hash("Member")));
     claims.insert("jti".into(), json!("tok-standalone-1"));
 
     let token = manager.encode(&Payload::new(claims))?;
     let decoded = manager.decode(&token, true)?;
-    assert_eq!(decoded.sub(), Some("42"));
+    assert_eq!(decoded.sub_str(), Some("42"));
 
     let refreshed = manager.refresh(&token, RefreshOptions::default())?;
     assert!(manager.decode(&refreshed, true).is_ok());

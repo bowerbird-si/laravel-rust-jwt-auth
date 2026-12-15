@@ -4,7 +4,7 @@ use laravel::config::Env;
 use laravel_rust_core::config::dotenv;
 use zeroize::Zeroizing;
 
-use crate::{Algorithm, CoreConfig, Error, Secret, SigningKey, VerifyingKey};
+use crate::{Algorithm, CoreConfig, Error, MAX_LEEWAY_SECS, Secret, SigningKey, VerifyingKey};
 
 /// Laravel's typed section for PHP's `config/jwt.php`.
 #[derive(Clone, Default)]
@@ -20,6 +20,10 @@ pub struct JwtConfig {
     pub passphrase: Option<Zeroizing<String>>,
     /// JWT validation, issuance, blacklist and cookie settings from PHP's config.
     pub core: CoreConfig,
+    /// Expected exact issuer from `JWT_ISSUER`, overriding the core setting when provided.
+    pub expected_issuer: Option<String>,
+    /// Accepted audiences from `JWT_AUDIENCE`, overriding the core list when nonempty.
+    pub expected_audiences: Vec<String>,
     /// Named Laravel cache store for PHP's Illuminate storage provider.
     pub cache_store: Option<String>,
     /// Optional protected JWS key ID.
@@ -65,6 +69,7 @@ impl JwtConfig {
         core.blacklist_enabled = boolean(env, "JWT_BLACKLIST_ENABLED", true)?;
         core.blacklist_grace_period = read(env, "JWT_BLACKLIST_GRACE_PERIOD")?.unwrap_or_default();
         core.lock_subject = boolean(env, "JWT_LOCK_SUBJECT", true)?;
+        core.allow_unbound_subject = boolean(env, "JWT_ALLOW_UNBOUND_SUBJECT", false)?;
         core.decrypt_cookies = boolean(env, "JWT_DECRYPT_COOKIES", false)?;
         if let Some(name) = env.get("JWT_COOKIE_KEY_NAME") {
             core.cookie_key_name = name;
@@ -82,6 +87,8 @@ impl JwtConfig {
             public_key: env.get("JWT_PUBLIC_KEY"),
             private_key: env.get("JWT_PRIVATE_KEY").map(Zeroizing::new),
             passphrase: env.get("JWT_PASSPHRASE").map(Zeroizing::new),
+            expected_issuer: env.get("JWT_ISSUER"),
+            expected_audiences: claims("JWT_AUDIENCE").unwrap_or_default(),
             core,
             cache_store: env.get::<String>("JWT_CACHE_STORE").filter(|s| !s.is_empty()),
             key_id: env.get::<String>("JWT_KEY_ID").filter(|s| !s.is_empty()),
@@ -92,8 +99,15 @@ impl JwtConfig {
 
     /// Builds the settings used by PHP's `Manager` and `PayloadValidator`.
     pub fn core_config(&self) -> Result<CoreConfig, Error> {
-        validate_core(&self.core)?;
-        Ok(self.core.clone())
+        let mut core = self.core.clone();
+        if self.expected_issuer.is_some() {
+            core.expected_issuer.clone_from(&self.expected_issuer);
+        }
+        if !self.expected_audiences.is_empty() {
+            core.expected_audiences.clone_from(&self.expected_audiences);
+        }
+        validate_core(&core)?;
+        Ok(core)
     }
 
     /// Loads the key for PHP's JWT signing provider.
@@ -133,7 +147,7 @@ impl JwtConfig {
 }
 
 pub(crate) fn validate_core(config: &CoreConfig) -> Result<(), Error> {
-    if config.leeway < 0
+    if !(0..=MAX_LEEWAY_SECS).contains(&config.leeway)
         || config.max_token_bytes == 0
         || config.max_json_depth == 0
         || config.cookie_key_name.is_empty()

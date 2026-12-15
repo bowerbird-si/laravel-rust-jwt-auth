@@ -7,8 +7,8 @@ use crate::{
     JwtVerifier, Payload, RefreshOptions, Token,
     config::validate_core,
     core::{
-        DecodeMode, PayloadFactory, PayloadValidator, make_refresh_payload, subject_model_hash,
-        verify_subject_model,
+        DecodeMode, PayloadFactory, PayloadValidator, make_refresh_payload, subject_claims,
+        verify_subject_model_with_config,
     },
 };
 
@@ -86,7 +86,7 @@ impl JwtManager {
         if !self.config.blacklist_enabled {
             return Err(Error::BlacklistDisabled);
         }
-        let payload = self.verified(token, DecodeMode::Standard)?;
+        let payload = self.verified(token, DecodeMode::Revocation)?;
         if force_forever {
             self.blacklist.add_forever(&payload).await?;
         } else {
@@ -107,16 +107,8 @@ impl JwtManager {
         issuer: &str,
         inline: Map<String, Value>,
     ) -> Result<Token, Error> {
-        let mut claims = Map::new();
-        claims.insert("sub".into(), subject.jwt_identifier().into());
-        if self.config.lock_subject {
-            claims.insert(
-                "prv".into(),
-                subject_model_hash(subject.jwt_subject_model()).into(),
-            );
-        }
-        claims.extend(subject.jwt_custom_claims());
-        claims.extend(inline);
+        let claims = subject_claims(subject, &self.config, inline)?;
+        let issuer = issuer.split(['?', '#']).next().unwrap_or_default();
         self.encode(&self.make_payload(issuer, claims)?)
     }
 
@@ -140,7 +132,7 @@ impl JwtManager {
 
     /// Checks the model binding in constant time, like PHP `JWT::checkSubjectModel`.
     pub fn check_subject_model(&self, payload: &Payload, model_name: &str) -> bool {
-        !self.config.lock_subject || verify_subject_model(payload, model_name)
+        verify_subject_model_with_config(payload, model_name, &self.config)
     }
 
     /// Returns PHP `Factory::getTTL`, in minutes.

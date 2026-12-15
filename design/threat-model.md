@@ -8,7 +8,7 @@ This document defines the security boundaries, threats, and mitigations for `lar
   - Compact JWS strings received via HTTP `Authorization` headers, query parameters, form/JSON bodies, route parameters, or cookies.
   - JWS protected headers (`alg`, `typ`, `kid`, arbitrary extra fields), JWS payloads (claims JSON), and JWS signatures.
   - Encrypted cookie payloads when `decrypt_cookies` is enabled.
-  - Environment-provided configuration values (`JWT_SECRET`, `JWT_PUBLIC_KEY`, `JWT_PRIVATE_KEY`, `JWT_PASSPHRASE`, `JWT_ALGO`, `JWT_TTL`, `JWT_REFRESH_TTL`, `JWT_LEEWAY`, `JWT_BLACKLIST_GRACE_PERIOD`).
+  - Environment-provided configuration values (`JWT_SECRET`, `JWT_PUBLIC_KEY`, `JWT_PRIVATE_KEY`, `JWT_PASSPHRASE`, `JWT_ALGO`, `JWT_TTL`, `JWT_REFRESH_TTL`, `JWT_LEEWAY`, `JWT_ISSUER`, `JWT_AUDIENCE`, `JWT_BLACKLIST_GRACE_PERIOD`).
 - **Trusted assets:**
   - Symmetric HMAC secrets (`HS256`, `HS384`, `HS512`) and asymmetric private keys (`RS256`, `RS384`, `RS512`, `ES256`, `ES384`, `ES512`, `EdDSA`).
   - Public verification keys and keyrings (`kid` -> verifying key map).
@@ -62,8 +62,8 @@ This document defines the security boundaries, threats, and mitigations for `lar
 - **Mitigation:**
   - All timestamp claims (`iat`, `nbf`, `exp`) must be JSON integers (`i64`); floats, strings, booleans, arrays, and objects are rejected.
   - All time arithmetic (`exp + leeway`, `nbf - leeway`, `iat - leeway`, `iat + refresh_ttl * 60`) uses checked `i64` arithmetic; overflow fails closed as `Error::TokenInvalid` or `Error::TokenExpired`.
-  - `leeway` is bounded and applied consistently to `iat`, `nbf`, `exp`, and `refresh_ttl`.
-  - Every claim in `required_claims` must exist in the payload.
+  - `leeway` is limited to `MAX_LEEWAY_SECS` (3,600 seconds). Access and refresh both enforce `nbf`. An issuer policy compares `iss` exactly, and an audience claim requires at least one configured audience match. Refresh preserves the checked audience.
+  - Every required claim must exist. `sub` accepts a nonempty string or a legacy integer. `jti` must be a nonempty string.
   - Test clock injection is available strictly through explicit test/clock hooks, never via environment variables or request headers.
 
 ### T7. Blacklist and refresh races, revocation bypass
@@ -73,20 +73,20 @@ This document defines the security boundaries, threats, and mitigations for `lar
   - `add_forever` overwrites any grace entry with a permanent revocation marker so `logout(force_forever: true)` immediately overrides an active grace window.
   - `Manager::refresh` verifies the token is not blacklisted BEFORE issuing the replacement, atomically inserts the old token into the blacklist before returning the new token, and refuses to refresh a token whose `jti` cannot be blacklisted when `blacklist_enabled` is true.
   - Blacklist revocation is always fail-closed when `blacklist_enabled` is true: a revoked token returns `Error::TokenBlacklisted` (never silently accepted).
-  - `Manager` is stateless across calls (`DecodeMode::Standard` vs `DecodeMode::Refresh` is passed per call, never mutated on a shared instance).
-  - Laravel cache keys are prefixed with a dedicated namespace (`jwt:blacklist:<jti>`) so blacklist entries cannot collide with application cache keys.
+  - `Manager` is stateless across calls (each call selects `Standard`, `Refresh`, or `Revocation`). Revocation permits an expired token within the refresh window and an access token outside the refresh window.
+  - Zero-grace entries deny use independently of worker clocks. Laravel cache keys use `jwt:bl:v1:<generation>:<sha256(jti)>` with a retained versioned generation key. If an initialized storage instance observes a missing generation, it returns `Error::Storage`. Operators must use a shared, atomic store that retains both the generation and revocation records. Automatic cache setup rejects discard and failover drivers and requires an explicit memory opt-in outside testing.
 
 ### T8. Cross-model subject impersonation
 - **Attack:** An application with two user models (`User` and `Admin`) that share numeric IDs (`id = 1`) accepts a `User` token on an `Admin` guard.
 - **Mitigation:**
   - `lock_subject` defaults to `true`, embedding `prv = sha1(model_name)` at issuance.
-  - `JwtGuard` verifies `prv` against its provider's model identifier in constant time; mismatches fail closed (`None` / `401`).
+  - `JwtGuard` verifies `prv` against its provider's model identifier in constant time; unbound tokens and mismatches fail closed (`None` / `401`). `allow_unbound_subject` is a migration option for absent bindings. A present binding is checked even with `lock_subject` disabled. Subject issuance rejects reserved custom claims.
 
 ### T9. Secret and token leakage in logs, errors, and memory
 - **Attack:** Raw JWTs, HMAC secrets, private key PEMs, or passphrases leak into error strings, `Debug` output, panic messages, or application logs.
 - **Mitigation:**
   - `Secret`, `SigningKey`, `Token`, and `JwtConfig` implement custom `Debug` that redacts secret/token values (`[REDACTED]`).
-  - Secret byte buffers implement `Zeroize` / `ZeroizeOnDrop`.
+  - Secret byte buffers implement `Zeroize` / `ZeroizeOnDrop`. Certificate generation accepts passphrases through a file, stdin, or a no-echo prompt to keep them out of argv.
   - `Error` variants never embed raw token strings, signatures, secrets, private keys, or passphrases.
   - Library crates enforce `#![forbid(unsafe_code)]` and `#![deny(clippy::unwrap_used, clippy::expect_used)]`.
 
@@ -95,13 +95,13 @@ This document defines the security boundaries, threats, and mitigations for `lar
 - **Mitigation:**
   - Documented security guidance recommends `Authorization: Bearer` headers or `HttpOnly; Secure; SameSite` encrypted cookies (`decrypt_cookies = true`) and trimming the parser chain when URL/body token sources are not needed.
   - `AuthHeaders` rejects control characters (`\r`, `\n`, NUL) in parsed tokens.
-  - `Cookies` fails closed with `Error::TokenInvalid` if decryption fails when `decrypt_cookies = true`.
+  - `Cookies` fails closed with `Error::TokenInvalid` if ciphertext fails Laravel's decryption or cookie-name binding. Subject issuance strips query and fragment components before signing the issuer.
 
 ## 3. Fuzzing plan
 
-Fuzz targets in `fuzz/` cover every untrusted input parser:
-1. `fuzz_jwt_decode`: arbitrary byte/string inputs fed to compact JWT parsing, header/payload duplicate-key JSON decoding, and verification across configured algorithms.
+Fuzz targets in `fuzz/` exercise these inputs.
+1. `fuzz_jwt_decode`: arbitrary byte/string inputs fed to compact JWT parsing, header/payload duplicate-key JSON decoding, and verification with the configured test keys.
 2. `fuzz_auth_header`: arbitrary HTTP header strings fed to `AuthHeaders` parsing and token structure validation.
-3. `fuzz_payload_validate`: arbitrary JSON claim maps fed to `PayloadValidator` and claim coercion/timestamp checks.
+3. `fuzz_payload_validate`: arbitrary bytes fed to the production bounded JSON visitor before `PayloadValidator` and claim comparisons.
 
-Committed seed corpora live under `fuzz/corpus/<target>/`.
+Committed seed corpora live under `fuzz/corpus/<target>/`. Seed replay exercises a fixed corpus. Sustained fuzzing uses libFuzzer to generate new inputs. Laravel integration tests cover query, body, route, and cookie extraction, including name-bound cookie decryption.

@@ -1,13 +1,14 @@
 use std::marker::PhantomData;
 
 use laravel::{
-    auth::UserProvider,
+    auth::{Authenticatable, Authenticate, RequestGuard, UserProvider},
     axum::http::{HeaderValue, StatusCode, header},
-    http::{Middleware, Next, Request, Response},
+    container::Registrar,
+    http::{IntoMiddleware, Middleware, MiddlewareGroup, Next, Request, Response},
 };
-
-use crate::{JwtClaims, JwtGuard, JwtSubject, Payload, RefreshOptions, Token};
 use laravel_rust_http::auth::RequestUser;
+
+use crate::{Error, JwtClaims, JwtGuard, JwtSubject, Payload, RefreshOptions, Token};
 
 fn unauthorized() -> Response {
     let mut response = Response::new("Unauthorized").with_status(StatusCode::UNAUTHORIZED);
@@ -18,8 +19,11 @@ fn unauthorized() -> Response {
 }
 
 fn attach_token(mut response: Response, token: &Token) -> Response {
+    if response.status().as_u16() >= 400 {
+        return response;
+    }
     let Ok(mut value) = HeaderValue::from_str(&format!("Bearer {}", token.as_str())) else {
-        return unauthorized();
+        return response;
     };
     value.set_sensitive(true);
     response.headers_mut().insert(header::AUTHORIZATION, value);
@@ -29,9 +33,39 @@ fn attach_token(mut response: Response, token: &Token) -> Response {
     response
 }
 
-fn authenticate_request<P: UserProvider>(request: &mut Request, user: P::User, payload: Payload) {
-    RequestUser::insert(request.extensions_mut(), user);
+#[derive(Clone)]
+struct VerifiedUser<U>(U);
+
+struct VerifiedGuard<U>(PhantomData<fn() -> U>);
+
+impl<U: Authenticatable> RequestGuard for VerifiedGuard<U> {
+    type User = U;
+
+    async fn user(&self, request: &Request) -> laravel::Result<Option<U>> {
+        Ok(request
+            .extension::<VerifiedUser<U>>()
+            .map(|principal| principal.0.clone()))
+    }
+}
+
+pub(crate) fn register_principal_guard<P: UserProvider>(app: &mut Registrar) {
+    app.singleton::<VerifiedGuard<P::User>, _, _>(|_| async { Ok(VerifiedGuard(PhantomData)) });
+}
+
+async fn install_principal<U: Authenticatable>(
+    mut request: Request,
+    user: U,
+    payload: Payload,
+    next: Next,
+) -> laravel::Result<Response> {
+    request.extensions_mut().remove::<RequestUser<U>>();
+    request.extensions_mut().remove::<JwtClaims>();
+    request.extensions_mut().insert(VerifiedUser(user));
     request.extensions_mut().insert(JwtClaims(payload));
+    // Laravel forgets the cached session Auth<U> before installing RequestUser<U>.
+    Authenticate::via::<VerifiedGuard<U>>()
+        .handle(request, next)
+        .await
 }
 
 macro_rules! middleware {
@@ -73,8 +107,7 @@ middleware!(
         let Ok((_, payload, user)) = guard.authenticate(&request).await else {
             return Ok(unauthorized());
         };
-        authenticate_request::<P>(&mut request, user, payload);
-        Ok(next.run(request).await)
+        install_principal(request, user, payload, next).await
     }
 );
 
@@ -82,10 +115,13 @@ middleware!(
     JwtCheck,
     "Authenticates opportunistically, like PHP `jwt.check`.",
     |guard, request, next| {
-        if let Ok((_, payload, user)) = guard.authenticate(&request).await {
-            authenticate_request::<P>(&mut request, user, payload);
+        request.extensions_mut().remove::<JwtClaims>();
+        match guard.authenticate(&request).await {
+            Ok((_, payload, user)) => install_principal(request, user, payload, next).await,
+            Err(Error::Storage) => Ok(Response::new("Service Unavailable").with_status(503)),
+            Err(Error::UserProvider) => Ok(Response::new("Internal Server Error").with_status(500)),
+            Err(_) => Ok(next.run(request).await),
         }
-        Ok(next.run(request).await)
     }
 );
 
@@ -103,18 +139,68 @@ middleware!(
     }
 );
 
-middleware!(
-    JwtAuthenticateAndRenew,
-    "Authenticates and renews, like PHP `jwt.renew`.",
-    |guard, request, next| {
+#[derive(Clone)]
+struct PendingRenewal(Token);
+
+struct AuthenticateForRenewal<P>(PhantomData<fn() -> P>);
+
+impl<P: UserProvider> Middleware for AuthenticateForRenewal<P>
+where
+    P::User: JwtSubject,
+{
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+        let guard = laravel::container::resolve::<JwtGuard<P>>().await?;
         let Ok((token, payload, user)) = guard.authenticate(&request).await else {
             return Ok(unauthorized());
         };
-        authenticate_request::<P>(&mut request, user, payload);
-        let response = next.run(request).await;
-        match guard.refresh(&token, RefreshOptions::default()).await {
-            Ok(replacement) => Ok(attach_token(response, &replacement)),
-            Err(_) => Ok(unauthorized()),
-        }
+        request.extensions_mut().insert(PendingRenewal(token));
+        install_principal(request, user, payload, next).await
     }
-);
+}
+
+struct RenewAuthenticated<P>(PhantomData<fn() -> P>);
+
+impl<P: UserProvider> Middleware for RenewAuthenticated<P>
+where
+    P::User: JwtSubject,
+{
+    async fn handle(&self, mut request: Request, next: Next) -> laravel::Result<Response> {
+        let Some(PendingRenewal(token)) = request.extensions_mut().remove::<PendingRenewal>() else {
+            return Ok(unauthorized());
+        };
+        request.extensions_mut().remove::<VerifiedUser<P::User>>();
+        let guard = laravel::container::resolve::<JwtGuard<P>>().await?;
+        let Ok(replacement) = guard.refresh(&token, RefreshOptions::default()).await else {
+            return Ok(unauthorized());
+        };
+        Ok(attach_token(next.run(request).await, &replacement))
+    }
+}
+
+/// Authenticates and renews, like PHP `jwt.renew`.
+#[non_exhaustive]
+pub struct JwtAuthenticateAndRenew<P>(PhantomData<fn() -> P>);
+
+impl<P> JwtAuthenticateAndRenew<P> {
+    /// Constructs the PHP-style middleware group using the application's JWT guard.
+    pub const fn new() -> Self {
+        Self(PhantomData)
+    }
+}
+
+impl<P> Default for JwtAuthenticateAndRenew<P> {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+impl<P: UserProvider> IntoMiddleware for JwtAuthenticateAndRenew<P>
+where
+    P::User: JwtSubject,
+{
+    fn into_group(self) -> MiddlewareGroup {
+        MiddlewareGroup::new()
+            .with(AuthenticateForRenewal::<P>(PhantomData))
+            .with(RenewAuthenticated::<P>(PhantomData))
+    }
+}

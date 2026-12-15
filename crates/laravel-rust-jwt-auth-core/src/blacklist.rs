@@ -72,25 +72,27 @@ impl Blacklist {
 
     pub(crate) fn revoke_for_refresh(&self, payload: &Payload, force_forever: bool) -> Result<(), Error> {
         let key = self.key(payload)?;
-        let (entry, ttl) = if force_forever {
-            (BlacklistEntry::Forever, None)
-        } else {
-            self.record(payload)?
-        };
+        if force_forever {
+            // Claim the token immediately before upgrading retention. An existing
+            // entry belongs to a different refresh or invalidation.
+            if !self.storage.add_if_absent(key, BlacklistEntry::Revoked, None)? {
+                return Err(Error::TokenBlacklisted);
+            }
+            return self.storage.put_forever(key, BlacklistEntry::Forever);
+        }
+        let (entry, ttl) = self.record(payload)?;
         if self.storage.add_if_absent(key, entry, ttl)? {
             return Ok(());
         }
-
-        // An existing active grace period permits refresh until its original deadline.
-        match self.storage.get(key)? {
-            Some(existing) if !self.is_revoked(existing) => {
-                if entry == BlacklistEntry::Forever {
-                    self.storage.put_forever(key, BlacklistEntry::Forever)?;
-                }
-                Ok(())
-            }
-            _ => Err(Error::TokenBlacklisted),
+        if self.grace_period != 0
+            && self
+                .storage
+                .get(key)?
+                .is_some_and(|existing| !self.is_revoked(existing))
+        {
+            return Ok(());
         }
+        Err(Error::TokenBlacklisted)
     }
 
     fn key<'a>(&self, payload: &'a Payload) -> Result<&'a str, Error> {
@@ -103,7 +105,7 @@ impl Blacklist {
 
     fn is_revoked(&self, entry: BlacklistEntry) -> bool {
         match entry {
-            BlacklistEntry::Forever => true,
+            BlacklistEntry::Revoked | BlacklistEntry::Forever => true,
             BlacklistEntry::GraceUntil(deadline) => deadline <= self.clock.now_unix(),
         }
     }
@@ -131,9 +133,12 @@ pub fn blacklist_record(
     let Some(exp) = timestamp(payload, "exp")? else {
         return Ok((BlacklistEntry::Forever, None));
     };
-    let grace_seconds = i64::try_from(grace_period).map_err(|_| Error::InvalidConfig)?;
-    let grace_until = now.checked_add(grace_seconds).ok_or(Error::InvalidConfig)?;
-    let entry = BlacklistEntry::GraceUntil(grace_until);
+    let entry = if grace_period == 0 {
+        BlacklistEntry::Revoked
+    } else {
+        let grace = i64::try_from(grace_period).map_err(|_| Error::InvalidConfig)?;
+        BlacklistEntry::GraceUntil(now.checked_add(grace).ok_or(Error::InvalidConfig)?)
+    };
     let Some(refresh_ttl) = refresh_ttl else {
         return Ok((entry, None));
     };

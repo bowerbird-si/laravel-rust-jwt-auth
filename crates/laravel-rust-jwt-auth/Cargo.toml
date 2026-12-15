@@ -25,6 +25,7 @@ form_urlencoded = "1"
 getrandom.workspace = true
 serde.workspace = true
 serde_json.workspace = true
+sha2.workspace = true
 tokio = { version = "1", features = ["rt", "sync"] }
 zeroize.workspace = true
 tempfile = "3"

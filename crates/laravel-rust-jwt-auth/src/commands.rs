@@ -1,6 +1,6 @@
 use std::{
     fs,
-    io::{self, Write},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
 };
 
@@ -83,8 +83,10 @@ pub struct JwtGenerateCertsCommand {
     dir: PathBuf,
     #[arg(long)]
     force: bool,
+    #[arg(long, value_name = "PATH", conflicts_with = "ask_passphrase")]
+    passphrase_file: Option<PathBuf>,
     #[arg(long)]
-    passphrase: Option<String>,
+    ask_passphrase: bool,
     #[arg(long, default_value = ".env")]
     env_file: PathBuf,
 }
@@ -118,14 +120,24 @@ enum Curve {
 
 impl Command for JwtGenerateCertsCommand {
     async fn handle(self, console: &mut Console) -> laravel::Result<u8> {
-        blocking(move || self.generate()).await?;
+        let passphrase = if self.ask_passphrase {
+            Some(Zeroizing::new(console.password("Passphrase").await?))
+        } else if let Some(path) = self.passphrase_file.clone() {
+            Some(blocking(move || read_passphrase(&path)).await?)
+        } else {
+            None
+        };
+        if passphrase.as_ref().is_some_and(|value| value.is_empty()) {
+            return Err(laravel::Error::msg("JWT key passphrase must not be empty."));
+        }
+        blocking(move || self.generate(passphrase)).await?;
         console.info("JWT key pair written and configured.");
         Ok(0)
     }
 }
 
 impl JwtGenerateCertsCommand {
-    fn generate(self) -> laravel::Result<()> {
+    fn generate(self, passphrase: Option<Zeroizing<String>>) -> laravel::Result<()> {
         let original = read_env(&self.env_file)?;
         if !self.force
             && (has_assignment(&original, &["JWT_PRIVATE_KEY", "JWT_PUBLIC_KEY"])?
@@ -136,7 +148,6 @@ impl JwtGenerateCertsCommand {
                 "JWT keys already exist. Pass --force to replace them.",
             ));
         }
-        let passphrase = self.passphrase.map(Zeroizing::new);
         let pass = passphrase.as_deref().map(String::as_str);
         let (algorithm, pair) = match self.algo {
             KeyKind::Rsa => {
@@ -184,6 +195,21 @@ impl JwtGenerateCertsCommand {
         let _ = staged.keep();
         Ok(())
     }
+}
+
+fn read_passphrase(path: &Path) -> laravel::Result<Zeroizing<String>> {
+    let mut value = Zeroizing::new(String::new());
+    let read = if path == Path::new("-") {
+        io::stdin().lock().read_to_string(&mut value)
+    } else {
+        let mut file = fs::File::open(path)
+            .map_err(|_| laravel::Error::msg("JWT passphrase file could not be opened."))?;
+        file.read_to_string(&mut value)
+    };
+    read.map_err(|_| laravel::Error::msg("JWT passphrase could not be read as UTF-8."))?;
+    let length = value.trim_end_matches(['\r', '\n']).len();
+    value.truncate(length);
+    Ok(value)
 }
 
 async fn blocking<T: Send + 'static>(

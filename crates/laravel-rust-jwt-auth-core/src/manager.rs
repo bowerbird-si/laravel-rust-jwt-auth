@@ -4,7 +4,8 @@ use serde_json::{Map, Value};
 
 use crate::{
     Blacklist, BlacklistStorage, Clock, CoreConfig, DecodeMode, Error, FixedClock, JwtSigner, JwtVerifier,
-    Payload, PayloadFactory, PayloadValidator, Token, validator::minutes_to_seconds,
+    MAX_LEEWAY_SECS, Payload, PayloadFactory, PayloadValidator, Token, claims::reserved,
+    validator::minutes_to_seconds,
 };
 
 /// Per-call options corresponding to PHP `Manager::refresh` and `customClaims`.
@@ -49,7 +50,10 @@ impl Manager {
         if config.algo != signer.algorithm() || config.algo != verifier.algorithm() {
             return Err(Error::InvalidKey);
         }
-        if config.leeway < 0 || config.max_token_bytes == 0 || config.max_json_depth == 0 {
+        if !(0..=MAX_LEEWAY_SECS).contains(&config.leeway)
+            || config.max_token_bytes == 0
+            || config.max_json_depth == 0
+        {
             return Err(Error::InvalidConfig);
         }
         for ttl in config.ttl.into_iter().chain(config.refresh_ttl) {
@@ -116,7 +120,7 @@ impl Manager {
         if !self.config.blacklist_enabled {
             return Err(Error::BlacklistDisabled);
         }
-        let payload = self.verified(token, DecodeMode::Standard)?;
+        let payload = self.verified(token, DecodeMode::Revocation)?;
         if force_forever {
             self.blacklist.add_forever(&payload)
         } else {
@@ -126,6 +130,7 @@ impl Manager {
 
     pub(crate) fn issue(&self, issuer: &str, custom: Map<String, Value>) -> Result<Token, Error> {
         let clock = FixedClock::new(self.clock.now_unix());
+        let issuer = issuer.split(['?', '#']).next().unwrap_or_default();
         let payload = PayloadFactory::new(self.config.ttl).make(issuer, &clock, custom)?;
         PayloadValidator::new(&self.config, &clock).validate(&payload, DecodeMode::Standard)?;
         self.encode(&payload)
@@ -145,10 +150,6 @@ impl Manager {
     }
 }
 
-fn reserved(claim: &str) -> bool {
-    matches!(claim, "iss" | "iat" | "exp" | "nbf" | "sub" | "jti" | "prv")
-}
-
 /// Builds the replacement claims for PHP `Manager::refresh` from an already verified payload.
 pub fn make_refresh_payload(
     config: &CoreConfig,
@@ -156,18 +157,31 @@ pub fn make_refresh_payload(
     old: &Payload,
     options: RefreshOptions,
 ) -> Result<Payload, Error> {
+    if config.lock_subject && !config.allow_unbound_subject && old.prv().is_none_or(str::is_empty) {
+        return Err(Error::TokenInvalid);
+    }
+    if options
+        .extra_claims
+        .get("aud")
+        .is_some_and(|aud| old.aud() != Some(aud))
+    {
+        return Err(Error::InvalidClaim);
+    }
     let clock = FixedClock::new(now);
     let issuer = old.iss().unwrap_or_default();
     let generated = PayloadFactory::new(config.ttl).make(issuer, &clock, Map::new())?;
     let mut claims = generated.claims().clone();
 
     for (name, value) in old.claims() {
-        if !reserved(name) && (!options.reset_claims || config.persistent_claims.contains(name)) {
+        if !reserved(name)
+            && name != "aud"
+            && (!options.reset_claims || config.persistent_claims.contains(name))
+        {
             claims.insert(name.clone(), value.clone());
         }
     }
     for (name, value) in options.extra_claims {
-        if !reserved(&name) {
+        if !reserved(&name) && name != "aud" {
             claims.insert(name, value);
         }
     }
@@ -178,6 +192,9 @@ pub fn make_refresh_payload(
     claims.insert("sub".into(), subject.clone());
     if let Some(model) = old.get("prv") {
         claims.insert("prv".into(), model.clone());
+    }
+    if let Some(audience) = old.aud() {
+        claims.insert("aud".into(), audience.clone());
     }
     if !config.refresh_iat {
         claims.insert("iat".into(), old.iat().ok_or(Error::TokenInvalid)?.into());

@@ -17,9 +17,9 @@ pub use laravel_rust_jwt_auth_core as core;
 
 pub use crate::core::{
     Algorithm, AuthHeaders, BlacklistEntry, Clock, Cookies, CoreConfig, Error, FixedClock, InputSource,
-    JwtSigner, JwtSubject, JwtVerifier, KeyResolver, Keyring, ParserChain, Payload, QueryString,
-    RefreshOptions, RouteParams, Secret, SigningKey, SystemClock, Token, TokenParser, TokenSource,
-    VerifyingKey,
+    JwtSigner, JwtSubject, JwtVerifier, KeyResolver, Keyring, MAX_LEEWAY_SECS, ParserChain, Payload,
+    QueryString, RefreshOptions, RouteParams, Secret, SigningKey, SystemClock, Token, TokenParser,
+    TokenSource, VerifyingKey,
 };
 pub use commands::{JwtGenerateCertsCommand, JwtSecretCommand};
 pub use config::JwtConfig;

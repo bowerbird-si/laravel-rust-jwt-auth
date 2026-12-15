@@ -47,7 +47,6 @@ Implement `JwtSubject` on your user type, register `JwtAuthServiceProvider`, and
 use laravel::{
     Application,
     auth::{Authenticatable, Authenticated, UserProvider},
-    config::Env,
     hash::PasswordHash,
 };
 use laravel_rust_jwt_auth::{
@@ -115,7 +114,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     jwt.secret = Some(generate_secret(64)?);
 
     let app = Application::configure()
-        .replace_env(Env::default())
+        .replace_env([("APP_ENV", "testing")].into_iter().collect())
         .with_providers(|providers| {
             providers.add(JwtAuthServiceProvider::<Members>::new().with_config(jwt));
         })
@@ -147,6 +146,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     .await
 }
 ```
+
+The example uses a process-local blacklist in testing mode. Configure a shared, retaining cache for deployed applications. See [Configuration](configuration.md#custom-parser-chain-and-cache-store).
 
 ## Next steps
 

@@ -244,10 +244,10 @@ fn rejects_timestamp_type_errors_and_overflow() {
     }
 
     let payload = claims(json!({"iss":"test","iat":NOW,"nbf":NOW,"exp":NOW,"sub":"42","jti":"id"}));
-    config.leeway = i64::MAX;
+    config.leeway = MAX_LEEWAY_SECS + 1;
     assert_eq!(
         PayloadValidator::new(&config, &clock).validate(&payload, DecodeMode::Standard),
-        Err(Error::TokenInvalid)
+        Err(Error::InvalidConfig)
     );
     config.leeway = 0;
     config.refresh_ttl = Some(u64::MAX);
@@ -299,14 +299,16 @@ fn manager(config: CoreConfig, clock: Arc<dyn Clock>, storage: Arc<dyn Blacklist
     Manager::new(config, JwtSigner::new(key), verifier, storage, clock).unwrap()
 }
 
-fn refresh_workers(manager: &Manager, token: &Token) -> Vec<Result<Token, Error>> {
+fn refresh_workers(manager: &Manager, token: &Token, force_forever: bool) -> Vec<Result<Token, Error>> {
     let barrier = Barrier::new(8);
     thread::scope(|scope| {
         let workers: Vec<_> = (0..8)
             .map(|_| {
                 scope.spawn(|| {
                     barrier.wait();
-                    manager.refresh(token, RefreshOptions::default())
+                    let mut options = RefreshOptions::default();
+                    options.force_forever = force_forever;
+                    manager.refresh(token, options)
                 })
             })
             .collect();
@@ -319,22 +321,27 @@ fn concurrent_refresh_with_zero_grace_issues_one_replacement() {
     let clock = Arc::new(FixedClock::new(NOW));
     let store = Arc::new(InMemoryStorage::new(clock.clone()));
     let manager = manager(CoreConfig::default(), clock, store.clone());
-    let original = claims(json!({"iss":"test","iat":NOW,"nbf":NOW,"exp":NOW+3600,"sub":"42","jti":"old"}));
-    let token = manager.encode(&original).unwrap();
-    let results = refresh_workers(&manager, &token);
-    let mut successes = 0;
-    for result in results {
-        match result {
-            Ok(replacement) => {
-                successes += 1;
-                let decoded = manager.decode(&replacement, true).unwrap();
-                assert_ne!(decoded.jti(), original.jti());
+    for (jti, force_forever, expected_entry) in [
+        ("old", false, BlacklistEntry::Revoked),
+        ("forced", true, BlacklistEntry::Forever),
+    ] {
+        let original = gate_claims(jti, NOW, NOW + 3600);
+        let token = manager.encode(&original).unwrap();
+        let results = refresh_workers(&manager, &token, force_forever);
+        let mut successes = 0;
+        for result in results {
+            match result {
+                Ok(replacement) => {
+                    successes += 1;
+                    let decoded = manager.decode(&replacement, true).unwrap();
+                    assert_ne!(decoded.jti(), original.jti());
+                }
+                Err(error) => assert_eq!(error, Error::TokenBlacklisted),
             }
-            Err(error) => assert_eq!(error, Error::TokenBlacklisted),
         }
+        assert_eq!(successes, 1);
+        assert_eq!(store.get(jti).unwrap(), Some(expected_entry));
     }
-    assert_eq!(successes, 1);
-    assert_eq!(store.get("old").unwrap(), Some(BlacklistEntry::GraceUntil(NOW)));
 }
 
 #[test]
@@ -344,11 +351,13 @@ fn concurrent_refresh_never_extends_an_existing_grace_deadline() {
     let mut config = CoreConfig::default();
     config.blacklist_grace_period = 30;
     let manager = manager(config, clock.clone(), store.clone());
-    let original = claims(json!({"iss":"test","iat":NOW,"nbf":NOW,"exp":NOW+3600,"sub":"42","jti":"old"}));
+    let original = claims(
+        json!({"iss":"test","iat":NOW,"nbf":NOW,"exp":NOW+3600,"sub":"42","jti":"old","prv":subject_model_hash("User")}),
+    );
     let token = manager.encode(&original).unwrap();
     manager.refresh(&token, RefreshOptions::default()).unwrap();
     clock.0.store(NOW + 20, Ordering::SeqCst);
-    assert!(refresh_workers(&manager, &token).iter().all(Result::is_ok));
+    assert!(refresh_workers(&manager, &token, false).iter().all(Result::is_ok));
     assert_eq!(
         store.get("old").unwrap(),
         Some(BlacklistEntry::GraceUntil(NOW + 30))
@@ -372,7 +381,7 @@ fn unlimited_refresh_keeps_revocation_and_expired_storage_is_reusable() {
     let manager = manager(config, clock.clone(), store.clone());
     let token = manager
         .encode(&claims(
-            json!({"iss":"test","iat":NOW,"nbf":NOW,"exp":NOW+60,"sub":"42","jti":"old"}),
+            json!({"iss":"test","iat":NOW,"nbf":NOW,"exp":NOW+60,"sub":"42","jti":"old","prv":subject_model_hash("User")}),
         ))
         .unwrap();
     manager.invalidate(&token, false).unwrap();
@@ -588,4 +597,257 @@ fn rejects_header_injection_and_cookie_decryption_failures() {
         .unwrap()
         .unwrap();
     assert!(parsed.as_str() == "aaa.bbb.ccc");
+}
+
+fn gate_claims(jti: &str, iat: i64, exp: i64) -> Payload {
+    claims(json!({
+        "iss": "https://api.example.test",
+        "iat": iat, "nbf": iat, "exp": exp,
+        "sub": "42", "jti": jti, "prv": subject_model_hash("Member"),
+    }))
+}
+
+struct Model(&'static str, serde_json::Map<String, Value>);
+
+impl JwtSubject for Model {
+    fn jwt_identifier(&self) -> String {
+        "42".into()
+    }
+    fn jwt_custom_claims(&self) -> serde_json::Map<String, Value> {
+        self.1.clone()
+    }
+    fn jwt_subject_model(&self) -> &'static str {
+        self.0
+    }
+}
+
+#[test]
+fn subject_issuance_guards_reserved_claims_and_model_boundaries() {
+    let clock = Arc::new(FixedClock::new(NOW));
+    let storage = Arc::new(InMemoryStorage::new(clock.clone()));
+    let manager = Arc::new(manager(CoreConfig::default(), clock, storage));
+    let jwt = Jwt::new(manager.clone());
+    let subject = Model("Member", serde_json::Map::new());
+    let admin = Model("Admin", serde_json::Map::new());
+    assert_eq!(subject.jwt_identifier(), admin.jwt_identifier());
+    let issuer = "https://api.example.test/login?tracking=private#fragment";
+    let token = jwt.from_subject(&subject, issuer).unwrap();
+    let payload = jwt.payload(&token).unwrap();
+    assert_eq!(payload.iss(), Some("https://api.example.test/login"));
+    assert!(jwt.check(&token));
+    assert_eq!(jwt.check_or_fail(&token), Ok(payload.clone()));
+    assert!(jwt.check_subject_model(&payload, subject.jwt_subject_model()));
+    assert!(!jwt.check_subject_model(&payload, admin.jwt_subject_model()));
+
+    for name in ["sub", "prv", "exp", "iat", "nbf", "jti", "iss"] {
+        let custom = serde_json::Map::from_iter([(name.into(), json!("overridden"))]);
+        let bad_subject = Model("Member", custom.clone());
+        assert_eq!(
+            jwt.from_subject(&bad_subject, issuer),
+            Err(Error::InvalidClaim),
+            "{name}"
+        );
+        assert_eq!(
+            jwt.from_subject_with_claims(&subject, issuer, custom),
+            Err(Error::InvalidClaim),
+            "{name}"
+        );
+    }
+
+    for malformed in [None, Some(Value::Null), Some(json!(42)), Some(json!(""))] {
+        let mut unbound = payload.claims().clone();
+        unbound.remove("prv");
+        if let Some(value) = malformed {
+            unbound.insert("prv".into(), value);
+        }
+        let unbound = manager.encode(&Payload::new(unbound)).unwrap();
+        assert_eq!(
+            manager.refresh(&unbound, RefreshOptions::default()),
+            Err(Error::TokenInvalid)
+        );
+    }
+
+    let mut unlocked = CoreConfig::default();
+    unlocked.lock_subject = false;
+    assert!(!verify_subject_model_with_config(&payload, "Admin", &unlocked));
+    assert!(verify_subject_model_with_config(&payload, "Member", &unlocked));
+}
+
+#[test]
+fn revocation_allows_either_time_window_and_refresh_enforces_nbf() {
+    let clock = Arc::new(FixedClock::new(NOW));
+    let storage = Arc::new(InMemoryStorage::new(clock.clone()));
+    let mut config = CoreConfig::default();
+    config.refresh_ttl = Some(2);
+    config.leeway = 5;
+    let manager = manager(config, clock, storage.clone());
+
+    for (jti, force) in [("expired", false), ("expired-forever", true)] {
+        let original = gate_claims(jti, NOW - 60, NOW - 15);
+        let token = manager.encode(&original).unwrap();
+        assert_eq!(manager.decode(&token, true), Err(Error::TokenExpired));
+        assert_eq!(manager.invalidate(&token, force), Ok(true));
+        assert_eq!(
+            manager.refresh(&token, RefreshOptions::default()),
+            Err(Error::TokenBlacklisted)
+        );
+        assert_eq!(
+            storage.get(jti).unwrap(),
+            Some(if force {
+                BlacklistEntry::Forever
+            } else {
+                BlacklistEntry::Revoked
+            })
+        );
+    }
+
+    let accessible = manager
+        .encode(&gate_claims("access", NOW - 300, NOW + 60))
+        .unwrap();
+    assert!(manager.decode(&accessible, true).is_ok());
+    assert_eq!(
+        manager.refresh(&accessible, RefreshOptions::default()),
+        Err(Error::TokenExpired)
+    );
+    assert_eq!(manager.invalidate(&accessible, false), Ok(true));
+    assert_eq!(manager.decode(&accessible, true), Err(Error::TokenBlacklisted));
+
+    let stale = manager
+        .encode(&gate_claims("stale", NOW - 300, NOW - 30))
+        .unwrap();
+    assert_eq!(manager.invalidate(&stale, false), Err(Error::TokenExpired));
+
+    let mut future = gate_claims("future", NOW, NOW + 60).claims().clone();
+    future.insert("nbf".into(), (NOW + 6).into());
+    let token = manager.encode(&Payload::new(future)).unwrap();
+    assert_eq!(
+        manager.refresh(&token, RefreshOptions::default()),
+        Err(Error::TokenInvalid)
+    );
+}
+
+#[test]
+fn zero_grace_revocation_is_immediate_for_a_behind_worker() {
+    let ahead = Arc::new(FixedClock::new(NOW));
+    let behind = Arc::new(FixedClock::new(NOW - 5));
+    let shared = Arc::new(InMemoryStorage::new(ahead.clone()));
+    let writer = manager(CoreConfig::default(), ahead, shared.clone());
+    let reader = manager(CoreConfig::default(), behind, shared.clone());
+
+    for (jti, refresh, force_forever) in [
+        ("logout", false, false),
+        ("refresh", true, false),
+        ("permanent", true, true),
+    ] {
+        let token = writer.encode(&gate_claims(jti, NOW - 60, NOW + 60)).unwrap();
+        assert!(reader.decode(&token, true).is_ok());
+        if refresh {
+            let mut options = RefreshOptions::default();
+            options.force_forever = force_forever;
+            writer.refresh(&token, options).unwrap();
+        } else {
+            writer.invalidate(&token, false).unwrap();
+        }
+        assert_eq!(reader.decode(&token, true), Err(Error::TokenBlacklisted));
+        assert_eq!(
+            reader.refresh(&token, RefreshOptions::default()),
+            Err(Error::TokenBlacklisted)
+        );
+    }
+    assert_eq!(shared.get("permanent").unwrap(), Some(BlacklistEntry::Forever));
+}
+
+#[test]
+fn validates_issuer_audiences_and_registered_identifiers_on_decode_and_refresh() {
+    let clock = FixedClock::new(NOW);
+    let mut config = CoreConfig::default();
+    config.expected_issuer = Some("https://api.example.test".into());
+    config.expected_audiences = vec!["account-api".into(), "mobile-api".into()];
+    let validator = PayloadValidator::new(&config, &clock);
+    let base = gate_claims("valid", NOW, NOW + 60);
+    for mode in [DecodeMode::Standard, DecodeMode::Refresh] {
+        for aud in [json!("account-api"), json!(["other", "mobile-api"])] {
+            let mut body = base.claims().clone();
+            body.insert("aud".into(), aud);
+            assert_eq!(validator.validate(&Payload::new(body.clone()), mode), Ok(()));
+            for (name, value) in [
+                ("iss", json!("https://other.example.test")),
+                ("iss", json!(1)),
+                ("aud", json!("elsewhere")),
+                ("aud", json!("")),
+                ("aud", json!([])),
+                ("aud", json!(["account-api", ""])),
+                ("aud", json!(["account-api", 42])),
+                ("sub", Value::Null),
+                ("sub", json!("")),
+                ("jti", Value::Null),
+                ("jti", json!("")),
+            ] {
+                let mut malformed = body.clone();
+                malformed.insert(name.into(), value);
+                assert_eq!(
+                    validator.validate(&Payload::new(malformed), mode),
+                    Err(Error::TokenInvalid),
+                    "{name}"
+                );
+            }
+            body.remove("iss");
+            assert_eq!(
+                validator.validate(&Payload::new(body), mode),
+                Err(Error::TokenInvalid)
+            );
+        }
+        assert_eq!(validator.validate(&base, mode), Err(Error::TokenInvalid));
+    }
+    let mut body = base.claims().clone();
+    body.insert("aud".into(), json!("account-api"));
+    assert_eq!(
+        PayloadValidator::new(&CoreConfig::default(), &clock)
+            .validate(&Payload::new(body.clone()), DecodeMode::Standard),
+        Err(Error::TokenInvalid)
+    );
+    body.insert("sub".into(), json!(42));
+    assert_eq!(
+        validator.validate(&Payload::new(body.clone()), DecodeMode::Standard),
+        Ok(())
+    );
+
+    let clock = Arc::new(clock);
+    let storage = Arc::new(InMemoryStorage::new(clock.clone()));
+    let manager = manager(config, clock, storage);
+    let token = manager.encode(&Payload::new(body)).unwrap();
+    let mut options = RefreshOptions::default();
+    options.extra_claims.insert("aud".into(), Value::Null);
+    assert_eq!(manager.refresh(&token, options), Err(Error::InvalidClaim));
+    let mut options = RefreshOptions::default();
+    options.reset_claims = true;
+    let renewed = manager.refresh(&token, options).unwrap();
+    assert_eq!(
+        manager.decode(&renewed, true).unwrap().aud(),
+        Some(&json!("account-api"))
+    );
+}
+
+#[test]
+fn enforces_maximum_operational_leeway() {
+    let clock = Arc::new(FixedClock::new(NOW));
+    let storage = Arc::new(InMemoryStorage::new(clock.clone()));
+    let mut config = CoreConfig::default();
+    let claims = gate_claims("valid", NOW, NOW + 60);
+    config.leeway = MAX_LEEWAY_SECS;
+    assert_eq!(
+        PayloadValidator::new(&config, clock.as_ref()).validate(&claims, DecodeMode::Standard),
+        Ok(())
+    );
+    config.leeway += 1;
+    assert_eq!(
+        PayloadValidator::new(&config, clock.as_ref()).validate(&claims, DecodeMode::Standard),
+        Err(Error::InvalidConfig)
+    );
+    let key = key();
+    let verifier = JwtVerifier::new(key.verifying_key());
+    assert!(matches!(
+        Manager::new(config, JwtSigner::new(key), verifier, storage, clock),
+        Err(Error::InvalidConfig)
+    ));
 }

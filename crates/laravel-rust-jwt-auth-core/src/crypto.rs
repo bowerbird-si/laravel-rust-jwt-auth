@@ -162,7 +162,7 @@ impl JwtVerifier {
         let signature = decode_segment(signature_segment)?;
         let signing_input = &token.as_bytes()[..header_segment.len() + 1 + payload_segment.len()];
         key.verify(signing_input, &signature)?;
-        Ok(Payload::new(json::object(&payload, self.max_json_depth)?))
+        Payload::from_json_bytes(&payload, self.max_json_depth)
     }
 }
 

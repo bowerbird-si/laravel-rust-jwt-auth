@@ -364,8 +364,13 @@ fn claims_and_validation() {
                     json!(verify_subject_model(&payload, b)),
                     expected["match_other_model"]
                 );
+                let unbound = Payload::new(Map::new());
+                let mut config = CoreConfig::default();
+                assert!(!verify_subject_model(&unbound, b));
+                assert!(!verify_subject_model_with_config(&unbound, b, &config));
+                config.allow_unbound_subject = true;
                 assert_eq!(
-                    json!(verify_subject_model(&Payload::new(Map::new()), b)),
+                    json!(verify_subject_model_with_config(&unbound, b, &config)),
                     expected["match_when_prv_absent"]
                 );
             }
@@ -434,9 +439,10 @@ fn manager(config: CoreConfig, storage: Arc<dyn BlacklistStorage>, clock: Arc<dy
     Manager::new(config, JwtSigner::new(key), verifier, storage, clock).unwrap()
 }
 
-fn stored(entry: Option<BlacklistEntry>) -> Value {
+fn stored(entry: Option<BlacklistEntry>, now: i64) -> Value {
     match entry {
         Some(BlacklistEntry::Forever) => json!("forever"),
+        Some(BlacklistEntry::Revoked) => json!({"valid_until": now}),
         Some(BlacklistEntry::GraceUntil(deadline)) => json!({"valid_until": deadline}),
         None => Value::Null,
         _ => panic!("unexpected blacklist entry"),
@@ -458,6 +464,8 @@ fn manager_and_blacklist() {
         config.blacklist_grace_period = input["grace_period"].as_u64().unwrap_or_default();
         config.blacklist_enabled = kind != "invalidate_disabled";
         config.refresh_iat = input["refresh_iat"] == true;
+        // These PHP-issued fixtures use an unbound subject.
+        config.allow_unbound_subject = true;
         if let Some(claims) = input.get("persistent_claims") {
             config.persistent_claims = strings(claims);
         }
@@ -485,7 +493,7 @@ fn manager_and_blacklist() {
         let original = payload("original");
         let token = manager.encode(&original).unwrap();
         let blacklist = manager.blacklist();
-        let current = || stored(storage.get("original").unwrap());
+        let current = || stored(storage.get("original").unwrap(), now);
         let has = |payload| blacklist.has(payload).unwrap();
 
         match kind {

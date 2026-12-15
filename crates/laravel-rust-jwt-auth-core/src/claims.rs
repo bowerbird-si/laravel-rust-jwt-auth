@@ -2,7 +2,9 @@ use serde_json::{Map, Value};
 use sha1::{Digest, Sha1};
 use subtle::ConstantTimeEq;
 
-use crate::{Clock, Error, Payload, keygen::alphanumeric, validator::minutes_to_seconds};
+use crate::{
+    Clock, CoreConfig, Error, JwtSubject, Payload, keygen::alphanumeric, validator::minutes_to_seconds,
+};
 
 /// Default JWT claims, corresponding to PHP `Claims\Factory`.
 #[derive(Clone, Copy, Debug)]
@@ -74,12 +76,77 @@ pub fn subject_model_hash(model_name: &str) -> String {
     hash
 }
 
-/// Checks model binding like PHP `JWT::checkSubjectModel`. An absent `prv` is accepted.
+/// Checks model binding like PHP `JWT::checkSubjectModel`, requiring a matching `prv`.
 pub fn verify_subject_model(payload: &Payload, model_name: &str) -> bool {
-    if !payload.has_key("prv") {
-        return true;
-    }
     payload
         .prv()
         .is_some_and(|value| bool::from(value.as_bytes().ct_eq(subject_model_hash(model_name).as_bytes())))
+}
+
+/// Checks a model hash using the configured PHP `lock_subject` and migration policy.
+///
+/// ```
+/// use laravel_rust_jwt_auth_core::{CoreConfig, Payload, verify_subject_model_with_config};
+///
+/// let mut config = CoreConfig::default();
+/// let legacy = Payload::new([("sub".into(), "42".into())].into_iter().collect());
+/// assert!(!verify_subject_model_with_config(&legacy, "Member", &config));
+/// config.allow_unbound_subject = true;
+/// assert!(verify_subject_model_with_config(&legacy, "Member", &config));
+/// ```
+pub fn verify_subject_model_with_config(payload: &Payload, model_name: &str, config: &CoreConfig) -> bool {
+    if payload.has_key("prv") {
+        verify_subject_model(payload, model_name)
+    } else {
+        !config.lock_subject || config.allow_unbound_subject
+    }
+}
+
+pub(crate) fn reserved(claim: &str) -> bool {
+    matches!(claim, "iss" | "iat" | "exp" | "nbf" | "sub" | "jti" | "prv")
+}
+
+/// Rejects registered issuance keys in PHP `JWT::customClaims`.
+///
+/// ```
+/// use laravel_rust_jwt_auth_core::{Error, validate_custom_claims};
+///
+/// let claims = [("jti".into(), "custom-id".into())].into_iter().collect();
+/// assert_eq!(validate_custom_claims(&claims), Err(Error::InvalidClaim));
+/// ```
+pub fn validate_custom_claims(claims: &Map<String, Value>) -> Result<(), Error> {
+    if claims.keys().any(|name| reserved(name)) {
+        return Err(Error::InvalidClaim);
+    }
+    Ok(())
+}
+
+/// Assembles subject and inline claims for PHP `JWT::fromSubject`.
+///
+/// ```
+/// use laravel_rust_jwt_auth_core::{CoreConfig, Error, JwtSubject, subject_claims};
+/// use serde_json::{Map, Value};
+///
+/// fn claims(subject: &dyn JwtSubject) -> Result<Map<String, Value>, Error> {
+///     let inline = [("role".into(), "member".into())].into_iter().collect();
+///     subject_claims(subject, &CoreConfig::default(), inline)
+/// }
+/// ```
+pub fn subject_claims(
+    subject: &dyn JwtSubject,
+    config: &CoreConfig,
+    inline: Map<String, Value>,
+) -> Result<Map<String, Value>, Error> {
+    let mut claims = subject.jwt_custom_claims();
+    validate_custom_claims(&claims)?;
+    validate_custom_claims(&inline)?;
+    claims.extend(inline);
+    claims.insert("sub".into(), subject.jwt_identifier().into());
+    if config.lock_subject {
+        claims.insert(
+            "prv".into(),
+            subject_model_hash(subject.jwt_subject_model()).into(),
+        );
+    }
+    Ok(claims)
 }

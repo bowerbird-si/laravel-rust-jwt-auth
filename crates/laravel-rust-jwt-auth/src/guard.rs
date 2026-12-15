@@ -122,10 +122,11 @@ impl<P: UserProvider> JwtGuard<P> {
     }
 
     /// Sets default inline claims, like PHP `JWTGuard::claims`.
-    pub fn with_claims(&self, claims: Map<String, Value>) -> Self {
+    pub fn with_claims(&self, claims: Map<String, Value>) -> Result<Self, Error> {
+        crate::core::validate_custom_claims(&claims)?;
         let mut guard = self.clone();
         guard.claims.extend(claims);
-        guard
+        Ok(guard)
     }
 
     pub(crate) fn token(&self, request: &Request) -> Result<Token, Error> {

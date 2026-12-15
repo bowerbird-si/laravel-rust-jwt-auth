@@ -64,7 +64,7 @@ async fn jwt_secret_show_and_write() {
     assert!(!result.output().contains(secret));
 }
 
-async fn generate(algorithm: &str, args: &[&str], expected: Algorithm) {
+async fn generate(algorithm: &str, args: &[&str], expected: Algorithm, passphrase: Option<&str>) {
     let dir = tempfile::tempdir().unwrap();
     let env = dir.path().join(".env");
     let certs = dir.path().join("certs");
@@ -79,6 +79,11 @@ async fn generate(algorithm: &str, args: &[&str], expected: Algorithm) {
         env.to_str().unwrap(),
     ];
     command.extend(args);
+    let passphrase_file = dir.path().join("passphrase");
+    if let Some(passphrase) = passphrase {
+        fs::write(&passphrase_file, format!("{passphrase}\r\n")).unwrap();
+        command.extend(["--passphrase-file", passphrase_file.to_str().unwrap()]);
+    }
     app.command_args(command.clone()).await.assert_exit_code(0);
     let original = fs::read_to_string(&env).unwrap();
     let vars = dotenv::parse(&original).unwrap();
@@ -97,12 +102,8 @@ async fn generate(algorithm: &str, args: &[&str], expected: Algorithm) {
     let token = signer.encode(&Payload::new(Map::new())).unwrap();
     assert!(verifier.verify(token.as_str()).is_ok());
 
-    if let Some(passphrase) = args
-        .iter()
-        .position(|arg| *arg == "--passphrase")
-        .and_then(|index| args.get(index + 1))
-    {
-        assert!(dotenv::value(&vars, "JWT_PASSPHRASE") == Some(*passphrase));
+    if let Some(passphrase) = passphrase {
+        assert!(dotenv::value(&vars, "JWT_PASSPHRASE") == Some(passphrase));
         let pem = fs::read_to_string(private).unwrap();
         assert!(pem.starts_with("-----BEGIN ENCRYPTED PRIVATE KEY-----"));
         let mut inline = config;
@@ -120,27 +121,23 @@ async fn generate(algorithm: &str, args: &[&str], expected: Algorithm) {
 
 #[tokio::test]
 async fn jwt_generate_rsa() {
-    generate("rsa", &["--bits", "2048", "--sha", "384"], Algorithm::RS384).await;
+    generate("rsa", &["--bits", "2048", "--sha", "384"], Algorithm::RS384, None).await;
 }
 
 #[tokio::test]
 async fn jwt_generate_ec() {
     generate(
         "ec",
-        &[
-            "--curve",
-            "prime256v1",
-            "--passphrase",
-            "synthetic \"phrase\" $value",
-        ],
+        &["--curve", "prime256v1"],
         Algorithm::ES256,
+        Some("synthetic \"phrase\" $value"),
     )
     .await;
 }
 
 #[tokio::test]
 async fn jwt_generate_ed25519() {
-    generate("ed25519", &[], Algorithm::EdDSA).await;
+    generate("ed25519", &[], Algorithm::EdDSA, None).await;
 }
 
 #[tokio::test]
@@ -163,4 +160,67 @@ async fn jwt_generate_rejects_weak_rsa() {
         .await
         .assert_exit_code(2);
     assert!(!env.exists() && !certs.exists());
+}
+
+#[tokio::test]
+async fn jwt_generate_rejects_empty_passphrase_file() {
+    let dir = tempfile::tempdir().unwrap();
+    let env = dir.path().join(".env");
+    let certs = dir.path().join("certs");
+    let passphrase_file = dir.path().join("passphrase");
+    fs::write(&passphrase_file, "\r\n").unwrap();
+    app()
+        .command_args([
+            "jwt:generate-certs",
+            "--algo",
+            "ed25519",
+            "--dir",
+            certs.to_str().unwrap(),
+            "--env-file",
+            env.to_str().unwrap(),
+            "--passphrase-file",
+            passphrase_file.to_str().unwrap(),
+        ])
+        .await
+        .assert_exit_code(1);
+    assert!(!env.exists() && !certs.exists());
+}
+
+#[tokio::test]
+async fn jwt_generate_asks_for_passphrase_without_echo() {
+    let dir = tempfile::tempdir().unwrap();
+    let env = dir.path().join(".env");
+    let certs = dir.path().join("certs");
+    let app = app();
+    let command = [
+        "jwt:generate-certs",
+        "--algo",
+        "ed25519",
+        "--dir",
+        certs.to_str().unwrap(),
+        "--env-file",
+        env.to_str().unwrap(),
+        "--ask-passphrase",
+    ];
+    app.command_args(command)
+        .expects_password("Passphrase", "")
+        .await
+        .assert_exit_code(1);
+    assert!(!env.exists() && !certs.exists());
+    let synthetic = "test password for encrypted PEM";
+    let result = app
+        .command_args(command)
+        .expects_password("Passphrase", synthetic)
+        .await;
+    result.assert_exit_code(0);
+    assert!(!result.output().contains(synthetic));
+    let vars = dotenv::read(&env).unwrap().unwrap();
+    let config = JwtConfig::from_env(&vars.into_iter().collect()).unwrap();
+    assert!(
+        config
+            .passphrase
+            .as_deref()
+            .is_some_and(|passphrase| passphrase == synthetic)
+    );
+    assert!(config.signing_key().is_ok());
 }

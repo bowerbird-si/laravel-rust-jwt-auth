@@ -23,6 +23,7 @@ pub struct JwtAuthServiceProvider<P> {
     storage: Option<Arc<dyn AsyncBlacklistStorage>>,
     parser: Option<Arc<ParserChain>>,
     keyring: Option<Arc<dyn KeyResolver>>,
+    allow_process_local_blacklist: bool,
     user_provider: PhantomData<fn() -> P>,
 }
 
@@ -42,6 +43,7 @@ impl<P> JwtAuthServiceProvider<P> {
             storage: None,
             parser: None,
             keyring: None,
+            allow_process_local_blacklist: false,
             user_provider: PhantomData,
         }
     }
@@ -61,6 +63,15 @@ impl<P> JwtAuthServiceProvider<P> {
     /// Overrides the cache repository backing PHP's Illuminate storage provider.
     pub fn with_cache_store(mut self, repository: Repository) -> Self {
         self.repository = Some(repository);
+        self
+    }
+
+    /// Permits Laravel's process-local memory cache as the JWT blacklist store.
+    ///
+    /// Use only when a single application process verifies the tokens and revocations
+    /// may be lost on restart. Testing environments already allow the memory driver.
+    pub fn allow_process_local_blacklist(mut self) -> Self {
+        self.allow_process_local_blacklist = true;
         self
     }
 
@@ -105,6 +116,7 @@ impl<P: UserProvider> ServiceProvider for JwtAuthServiceProvider<P> {
         let repository = self.repository.clone();
         let storage = self.storage.clone();
         let keyring = self.keyring.clone();
+        let allow_process_local = self.allow_process_local_blacklist;
         app.singleton::<JwtManager, _, _>(move |container| {
             let clock = clock.clone();
             let repository = repository.clone();
@@ -118,23 +130,34 @@ impl<P: UserProvider> ServiceProvider for JwtAuthServiceProvider<P> {
                     .await
                     .map_err(|_| invalid_config())?
                     .map_err(framework_error)?;
-                let storage = match (storage, repository, &config.cache_store) {
-                    (Some(storage), _, _) => storage,
-                    (None, Some(repository), _) => Arc::new(CacheBlacklistStorage::new(repository)),
-                    (None, None, name) if core.blacklist_enabled => {
-                        let manager = container.resolve::<CacheManager>().await?;
-                        let repository = match name {
-                            Some(name) => manager.store(name),
-                            None => manager.default_store(),
-                        }
-                        .map_err(|_| framework_error(Error::Storage))?;
-                        Arc::new(CacheBlacklistStorage::new(repository))
+                let storage = match (storage, repository) {
+                    (Some(storage), _) => storage,
+                    (None, None) if !core.blacklist_enabled => {
+                        Arc::new(AsyncInMemoryStorage::new(clock.clone()))
                     }
-                    _ => Arc::new(AsyncInMemoryStorage::new(clock.clone())),
+                    (None, repository) => {
+                        let repository = match repository {
+                            Some(repository) => repository,
+                            None => {
+                                configured_cache_store(
+                                    &container,
+                                    config.cache_store.as_deref(),
+                                    allow_process_local,
+                                )
+                                .await?
+                            }
+                        };
+                        let storage = CacheBlacklistStorage::new(repository);
+                        if core.blacklist_enabled {
+                            storage.init().await.map_err(framework_error)?;
+                        }
+                        Arc::new(storage)
+                    }
                 };
                 JwtManager::new(core, signer, verifier, storage, clock).map_err(framework_error)
             }
         });
+        crate::middleware::register_principal_guard::<P>(app);
         let parser = self.parser.clone();
         app.singleton::<JwtGuard<P>, _, _>(move |container| {
             let parser = parser.clone();
@@ -150,7 +173,11 @@ impl<P: UserProvider> ServiceProvider for JwtAuthServiceProvider<P> {
                     provider,
                     (*manager).clone(),
                     Arc::new(request_parser),
-                    container.config().app.url.as_str(),
+                    config
+                        .expected_issuer
+                        .as_deref()
+                        .or(config.core.expected_issuer.as_deref())
+                        .unwrap_or(container.config().app.url.as_str()),
                 ))
             }
         });
@@ -167,6 +194,36 @@ impl<P: UserProvider> ServiceProvider for JwtAuthServiceProvider<P> {
         app.resolve::<JwtManager>().await?;
         Ok(())
     }
+}
+
+async fn configured_cache_store(
+    container: &Container,
+    store: Option<&str>,
+    allow_process_local: bool,
+) -> laravel::Result<Repository> {
+    let config = container.config();
+    let name = store.unwrap_or(&config.cache.default);
+    let driver = config
+        .cache
+        .stores
+        .get(name)
+        .ok_or_else(|| framework_error(Error::Storage))?
+        .driver();
+    if driver.eq_ignore_ascii_case("discard") || driver.eq_ignore_ascii_case("failover") {
+        return Err(laravel::Error::msg(
+            "JWT blacklisting requires a retaining cache store without failover",
+        ));
+    }
+    if driver.eq_ignore_ascii_case("memory") && config.app.env.as_str() != "testing" && !allow_process_local {
+        return Err(laravel::Error::msg(
+            "JWT memory blacklisting requires allow_process_local_blacklist() outside testing",
+        ));
+    }
+    container
+        .resolve::<CacheManager>()
+        .await?
+        .store(name)
+        .map_err(|_| framework_error(Error::Storage))
 }
 
 fn crypto(

@@ -19,15 +19,24 @@ In Rust (`laravel-rust-jwt-auth`):
 ```rust
 use laravel::container::Inject;
 use laravel::http::Request;
-use laravel_rust_jwt_auth::{JwtGuard, RefreshOptions};
+use laravel_rust_jwt_auth::{Error, JwtGuard, JwtSubject, RefreshOptions, Token};
 
-async fn example(guard: Inject<JwtGuard<Users>>, request: Request) -> Result<(), laravel_rust_jwt_auth::Error> {
-    let _token = guard.attempt("member-login", "synthetic-password").await?;
-    let _user = guard.user(&request).await;
-    if let Ok(token) = guard.payload(&request).await {
-        let _sub = token.sub();
-    }
-    guard.logout_request(&request, true).await?;
+pub async fn example<P>(
+    guard: Inject<JwtGuard<P>>,
+    request: Request,
+) -> Result<(), Error>
+where
+    P: laravel::auth::UserProvider,
+    P::User: JwtSubject,
+{
+    let issued = guard
+        .attempt("member-login", "synthetic-password")
+        .await?
+        .ok_or(Error::UserNotDefined)?;
+    let _user = guard.user_or_fail(&request).await?;
+    let token = Token::new(issued)?;
+    let refreshed = guard.refresh(&token, RefreshOptions::default()).await?;
+    guard.logout(&refreshed, true).await?;
     Ok(())
 }
 ```
@@ -48,7 +57,7 @@ async fn example(guard: Inject<JwtGuard<Users>>, request: Request) -> Result<(),
 | `Http\Middleware\Authenticate` (`jwt.auth`) | `JwtAuthenticate<P>` | Returns 401 with `WWW-Authenticate: jwt-auth` |
 | `Http\Middleware\Check` (`jwt.check`) | `JwtCheck<P>` | Optional authentication; guests proceed |
 | `Http\Middleware\RefreshToken` (`jwt.refresh`) | `JwtRefreshToken<P>` | Sets `Authorization: Bearer <new>` and `Cache-Control: no-store` |
-| `Http\Middleware\AuthenticateAndRenew` (`jwt.renew`) | `JwtAuthenticateAndRenew<P>` | Authenticates, runs handler, and renews response header |
+| `Http\Middleware\AuthenticateAndRenew` (`jwt.renew`) | `JwtAuthenticateAndRenew<P>` | Authenticates and renews before running the handler. Adds renewal headers on responses below 400 |
 | `php artisan jwt:secret` | `JwtSecretCommand` (`jwt:secret`) | Supports `--show`, `--always-no`, `--force`, `--env-file` |
 | `php artisan jwt:generate-certs` | `JwtGenerateCertsCommand` (`jwt:generate-certs`) | Supports `rsa` (>= 2048 bits), `ec`, and `ed25519` |
 
@@ -69,12 +78,17 @@ async fn example(guard: Inject<JwtGuard<Users>>, request: Request) -> Result<(),
 Every diverged row in [`parity.toml`](../parity.toml) is listed here:
 
 1. **Typed services instead of PHP class strings (`config.providers`, `provider.publish_and_lumen`):** Register `JwtAuthServiceProvider<P>` and configure storage, parser chains, or keyrings with typed Rust builders instead of `config/jwt.php` class-name strings, `vendor:publish`, Lumen bindings, or Octane facade clearing.
-2. **No legacy Namshi driver (`jwt.namshi_provider`):** Signing and verification always use audited RustCrypto primitives matching `Lcobucci` and `lcobucci/jwt` 5.7.0.
-3. **Fail-closed revocation (`config.show_black_list_exception`):** When `blacklist_enabled` is `true`, revoked tokens always return `Error::TokenBlacklisted`. Logging is controlled through `tracing` rather than suppressing revocation errors.
+2. **No legacy Namshi driver (`jwt.namshi_provider`):** Signing and verification use pure-Rust RustCrypto crates matching `Lcobucci` and `lcobucci/jwt` 5.7.0.
+3. **Fail-closed revocation (`config.show_black_list_exception`):** When `blacklist_enabled` is `true`, revoked tokens always return `Error::TokenBlacklisted`. Errors are returned to callers.
 4. **No Lumen route parser (`parser.lumen_route_params`):** Use `RouteParams` for Laravel for Rust route parameter extraction.
-5. **Stateless `once` and `once_using_id` (`guard.once_stateless`):** `JwtGuard::once` and `once_using_id` return `Ok(Option<User>)` directly without mutating per-guard session state.
+5. **Stateless `once` and `once_using_id` (`guard.once_stateless`):** `JwtGuard::once`, `once_using_id`, and `by_id` return `Ok(Option<User>)` directly without mutating per-guard session state.
 6. **Consistent `iat` leeway:** Configured `leeway` is applied consistently to `exp`, `nbf`, `iat`, and `refresh_ttl` during decode and validation.
-7. **Cache permanence and flushing (`storage.laravel_cache`):** Permanent revocations use a 100-year TTL on `laravel::cache::Repository`, and `clear()` advances a JWT-only namespace generation key instead of flushing unrelated application cache entries.
+7. **Cache permanence and flushing (`storage.laravel_cache`):** Permanent revocations use a 100-year TTL on `laravel::cache::Repository`, and `clear()` advances a JWT-only namespace generation key and preserves unrelated application cache entries. Use a retaining, shared cache for workers that serve the same tokens.
+
+8. **Explicit tokens (`jwt.stateful_token_holder`, `jwt.auth_facade`):** Use `JwtGuard<P>` and `JwtManager` for credential lookup, issuance, and validation. Pass a `Token` explicitly. Use `from_subject` to issue and `Payload::get` to look up a claim.
+9. **Application events and claim types (`guard.events`, `claims.factory_extend`):** Use typed guard and middleware results to dispatch application events. Validate custom `serde_json::Value` claims in your application.
+10. **Reserved claims and subject locking (`claims.custom_and_overwrite`, `claims.subject_lock_prv`):** Reserved issuance keys are rejected in subject and inline claims. The default requires `prv` when subject locking is enabled. Set `JWT_ALLOW_UNBOUND_SUBJECT=true` to accept tokens that omit it during migration.
+11. **Passphrase input:** Use `--passphrase-file PATH`, `--passphrase-file -` for stdin, or `--ask-passphrase` with `jwt:generate-certs`.
 
 ## Migration traps
 

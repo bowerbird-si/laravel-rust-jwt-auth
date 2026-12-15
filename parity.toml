@@ -182,7 +182,7 @@ id = "config.show_black_list_exception"
 upstream = "config('jwt.show_black_list_exception') / JWT_SHOW_BLACKLIST_EXCEPTION (default true)"
 status = "diverged"
 core = false
-reason = "When the blacklist is enabled, revoked tokens are always rejected with Error::TokenBlacklisted (fail-closed); log output is controlled through tracing rather than suppressing the revocation error."
+reason = "When the blacklist is enabled, revoked tokens are always rejected with Error::TokenBlacklisted. The package returns errors to callers."
 tests = [
   "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
   "conformance/fixtures/config-defaults.json#config-default-show-blacklist-exception",
@@ -268,7 +268,7 @@ tests = [
 
 [[ability]]
 id = "jwt.sign_eddsa"
-upstream = "lcobucci/jwt EdDSA (Ed25519) signing and verification"
+upstream = "lcobucci/jwt 5.7.0 Signer\\Eddsa interoperability beyond the stock Lcobucci::$signers map"
 status = "covered"
 core = true
 tests = [
@@ -309,7 +309,7 @@ id = "jwt.namshi_provider"
 upstream = "Providers\\JWT\\Namshi legacy JWT signing provider"
 status = "diverged"
 core = false
-reason = "The deprecated Namshi provider is omitted; signing and verification use audited RustCrypto primitives matching Lcobucci and lcobucci/jwt 5.7.0."
+reason = "The deprecated Namshi provider is omitted; signing and verification use pure-Rust RustCrypto crates matching Lcobucci and lcobucci/jwt 5.7.0."
 
 # ---------------------------------------------------------------------------
 # Token & Payload Validation (Token, Claims, Factory, Validators)
@@ -341,10 +341,12 @@ tests = [
 
 [[ability]]
 id = "claims.custom_and_overwrite"
-upstream = "Custom claims precedence: inline claims override JWTSubject claims override default claims"
-status = "covered"
+upstream = "Custom claims precedence for JWTSubject and inline claims"
+status = "diverged"
+reason = "Inline custom claims override subject custom claims. Subject issuance rejects reserved keys from either source. Explicit full payloads can use PayloadFactory and JwtSigner."
 core = true
 tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::subject_issuance_guards_reserved_claims_and_model_boundaries",
   "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
   "conformance/fixtures/claims-and-validation.json#factory-custom-claims-override",
 ]
@@ -418,10 +420,12 @@ tests = [
 [[ability]]
 id = "claims.subject_lock_prv"
 upstream = "lock_subject embeds prv = sha1(model) and JWT::checkSubjectModel() verifies it"
-status = "covered"
+status = "diverged"
+reason = "Subject locking requires prv by default. Explicit allow_unbound_subject permits legacy tokens without prv. A present prv is checked even when lock_subject is disabled."
 core = true
 tests = [
   "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::subject_issuance_guards_reserved_claims_and_model_boundaries",
   "conformance/fixtures/claims-and-validation.json#prv-subject-hash-match-and-mismatch",
 ]
 
@@ -443,7 +447,7 @@ tests = [
 
 [[ability]]
 id = "manager.encode_decode"
-upstream = "Manager::encode() and Manager::decode(token, checkBlacklist)"
+upstream = "Manager::encode and decode. Rust decode enforces the enabled blacklist, including through the explicit decode_without_blacklist compatibility entry point."
 status = "covered"
 core = true
 tests = [
@@ -474,6 +478,7 @@ upstream = "Manager::invalidate(token, forceForever) blacklists token or errors 
 status = "covered"
 core = true
 tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::revocation_allows_either_time_window_and_refresh_enforces_nbf",
   "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
   "conformance/fixtures/manager-and-blacklist.json#manager-invalidate-and-reject",
   "conformance/fixtures/manager-and-blacklist.json#manager-invalidate-forever",
@@ -513,6 +518,8 @@ upstream = "Providers\\Storage\\Illuminate stores blacklist entries in the Larav
 status = "covered"
 core = true
 tests = [
+  "crates/laravel-rust-jwt-auth/tests/conformance.rs::two_applications_share_immediate_blacklist_records_across_clocks",
+  "crates/laravel-rust-jwt-auth/tests/conformance.rs::generation_rotation_and_eviction_fail_closed",
   "crates/laravel-rust-jwt-auth/tests/conformance.rs::cache_blacklist",
   "crates/laravel-rust-jwt-auth/tests/conformance.rs::concurrent_refresh_revokes_once",
   "conformance/fixtures/manager-and-blacklist.json#blacklist-grace-before-deadline-valid",
@@ -541,7 +548,7 @@ tests = [
 
 [[ability]]
 id = "parser.auth_headers"
-upstream = "Http\\Parser\\AuthHeaders parses Authorization Bearer (case-insensitive, comma-separated, alt vars)"
+upstream = "Http\\Parser\\AuthHeaders parses Authorization Bearer (case-insensitive and comma-separated). The core also checks alternate server variables. The Laravel adapter reads HTTP headers."
 status = "covered"
 core = true
 tests = [
@@ -570,7 +577,7 @@ tests = [
 
 [[ability]]
 id = "parser.input_source"
-upstream = "Http\\Parser\\InputSource extracts token from request body input"
+upstream = "Http\\Parser\\InputSource extracts a body token. Laravel middleware calls Request::load_input first."
 status = "covered"
 core = false
 tests = [
@@ -592,7 +599,7 @@ tests = [
 
 [[ability]]
 id = "parser.cookies"
-upstream = "Http\\Parser\\Cookies extracts token from cookies with optional decryption"
+upstream = "Http\\Parser\\Cookies extracts tokens from plain cookies or optionally decrypts them. The Laravel adapter uses name-bound cookie decryption."
 status = "covered"
 core = true
 tests = [
@@ -616,17 +623,18 @@ reason = "Lumen is a separate PHP micro-framework; Laravel for Rust uses RoutePa
 
 [[ability]]
 id = "jwt.subject_and_check"
-upstream = "JWT::fromSubject, fromUser, check, checkOrFail, payload, getClaim, setToken, unsetToken"
+upstream = "JWT::fromSubject, check, checkOrFail and payload through Rust's explicit-token API"
 status = "covered"
 core = true
 tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::subject_issuance_guards_reserved_claims_and_model_boundaries",
   "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
   "conformance/fixtures/claims-and-validation.json#factory-custom-claims-override",
 ]
 
 [[ability]]
 id = "guard.request_guard"
-upstream = "JWTGuard implementing Laravel Guard (user, id, userOrFail, attempt, validate, login, logout, refresh, invalidate, tokenById, once, onceUsingId, byId)"
+upstream = "JWTGuard implementing Laravel Guard (user, id, userOrFail, attempt, validate, login, logout, refresh, invalidate, tokenById)"
 status = "covered"
 core = true
 tests = [
@@ -652,6 +660,7 @@ upstream = "Http\\Middleware\\Authenticate (jwt.auth) requires valid JWT and use
 status = "covered"
 core = true
 tests = [
+  "crates/laravel-rust-jwt-auth/tests/conformance.rs::jwt_middleware_replaces_cached_session_principal",
   "crates/laravel-rust-jwt-auth/tests/conformance.rs::middleware_authenticate",
   "conformance/fixtures/guard-and-middleware.json#middleware-authenticate-valid-and-missing",
 ]
@@ -662,6 +671,7 @@ upstream = "Http\\Middleware\\Check (jwt.check) optionally authenticates when a 
 status = "covered"
 core = false
 tests = [
+  "crates/laravel-rust-jwt-auth/tests/conformance.rs::jwt_check_clears_stale_claims_and_reports_storage_outages",
   "crates/laravel-rust-jwt-auth/tests/conformance.rs::middleware_check",
   "conformance/fixtures/guard-and-middleware.json#middleware-check-passes-guest-and-auth",
 ]
@@ -682,6 +692,7 @@ upstream = "Http\\Middleware\\AuthenticateAndRenew (jwt.renew) authenticates req
 status = "covered"
 core = false
 tests = [
+  "crates/laravel-rust-jwt-auth/tests/conformance.rs::jwt_renewal_fails_before_running_handler_and_omits_headers_on_errors",
   "crates/laravel-rust-jwt-auth/tests/conformance.rs::middleware_renew",
   "conformance/fixtures/guard-and-middleware.json#middleware-authenticate-and-renew",
 ]
@@ -692,6 +703,7 @@ upstream = "LaravelServiceProvider registers JWT config, blacklist storage, mana
 status = "covered"
 core = true
 tests = [
+  "crates/laravel-rust-jwt-auth/tests/conformance.rs::blacklist_boot_rejects_nonretaining_and_unapproved_local_stores",
   "crates/laravel-rust-jwt-auth/tests/conformance.rs::provider_boot_and_framework_guard",
   "conformance/fixtures/config-defaults.json#config-default-providers",
 ]
@@ -714,7 +726,7 @@ tests = [
 
 [[ability]]
 id = "console.jwt_generate_certs"
-upstream = "jwt:generate-certs Artisan command generates RSA/EC/Ed25519 keypairs and writes key paths to .env"
+upstream = "jwt:generate-certs generates RSA and EC keys as in PHP, adds Ed25519 support, and writes key paths to .env"
 status = "covered"
 core = false
 tests = [
@@ -722,4 +734,54 @@ tests = [
   "crates/laravel-rust-jwt-auth/tests/commands.rs::jwt_generate_ec",
   "crates/laravel-rust-jwt-auth/tests/commands.rs::jwt_generate_ed25519",
   "crates/laravel-rust-jwt-auth/tests/commands.rs::jwt_generate_rejects_weak_rsa",
+]
+
+[[ability]]
+id = "jwt.stateful_token_holder"
+upstream = "JWT::setToken, unsetToken, fromUser and getClaim"
+status = "diverged"
+core = false
+reason = "Use explicit Token arguments, from_subject for issuance and Payload::get for claim lookup."
+
+[[ability]]
+id = "jwt.auth_facade"
+upstream = "JWTAuth wrapper around the auth provider"
+status = "diverged"
+core = false
+reason = "Typed JwtGuard<P> and JwtManager provide credential lookup, issuance and validation."
+
+[[ability]]
+id = "guard.events"
+upstream = "JWTGuard dispatches Illuminate authentication events"
+status = "diverged"
+core = false
+reason = "Laravel for Rust 0.3 uses typed middleware and guard return values. Applications may dispatch their own events."
+
+[[ability]]
+id = "guard.once_stateless"
+upstream = "JWTGuard::once, onceUsingId and byId"
+status = "diverged"
+core = false
+reason = "These calls return Option<User> without mutating per-guard session state."
+tests = [
+  "crates/laravel-rust-jwt-auth/tests/conformance.rs::guard_validate_and_once",
+  "crates/laravel-rust-jwt-auth/tests/conformance.rs::guard_token_by_id_and_by_id",
+]
+
+[[ability]]
+id = "claims.factory_extend"
+upstream = "Claims\\Factory::extend registers custom PHP claim classes"
+status = "diverged"
+core = false
+reason = "Custom claims are serde_json::Value entries. Applications validate their custom claim values."
+
+[[ability]]
+id = "console.jwt_generate_certs_passphrase"
+upstream = "jwt:generate-certs encrypted private keys using --ask-passphrase or --passphrase-file. Rust omits the literal --passphrase flag to keep secrets out of argv."
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-jwt-auth/tests/commands.rs::jwt_generate_ec",
+  "crates/laravel-rust-jwt-auth/tests/commands.rs::jwt_generate_rejects_empty_passphrase_file",
+  "crates/laravel-rust-jwt-auth/tests/commands.rs::jwt_generate_asks_for_passphrase_without_echo",
 ]

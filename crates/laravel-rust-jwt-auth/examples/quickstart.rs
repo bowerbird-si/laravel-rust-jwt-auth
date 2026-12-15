@@ -2,7 +2,6 @@
 use laravel::{
     Application,
     auth::{Authenticatable, Authenticated, UserProvider},
-    config::Env,
     hash::PasswordHash,
 };
 use laravel_rust_jwt_auth::{
@@ -70,7 +69,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // An ephemeral key keeps this example self-contained. In an app, configure JWT_SECRET.
     jwt.secret = Some(generate_secret(64)?);
     let app = Application::configure()
-        .replace_env(Env::default())
+        .replace_env([("APP_ENV", "testing")].into_iter().collect())
         .with_providers(|providers| {
             providers.add(JwtAuthServiceProvider::<Members>::new().with_config(jwt));
         })

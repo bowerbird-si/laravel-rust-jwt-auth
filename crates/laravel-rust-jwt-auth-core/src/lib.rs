@@ -20,9 +20,12 @@ mod token;
 mod validator;
 
 pub use blacklist::{Blacklist, blacklist_record};
-pub use claims::{ClaimFactory, PayloadFactory, subject_model_hash, verify_subject_model};
+pub use claims::{
+    ClaimFactory, PayloadFactory, subject_claims, subject_model_hash, validate_custom_claims,
+    verify_subject_model, verify_subject_model_with_config,
+};
 pub use clock::{Clock, FixedClock, SystemClock};
-pub use config::CoreConfig;
+pub use config::{CoreConfig, MAX_LEEWAY_SECS};
 pub use crypto::{JwtSigner, JwtVerifier};
 pub use error::Error;
 pub use jwt::{Jwt, JwtSubject};

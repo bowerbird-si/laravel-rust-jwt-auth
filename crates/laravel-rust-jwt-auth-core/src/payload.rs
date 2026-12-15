@@ -44,6 +44,24 @@ impl Payload {
         self.get("sub")
     }
 
+    /// Parses a JSON object with the JWS decoder's nesting and duplicate-key checks.
+    ///
+    /// ```
+    /// use laravel_rust_jwt_auth_core::Payload;
+    ///
+    /// let claims = Payload::from_json_bytes(br#"{"sub":"42"}"#, 32)?;
+    /// assert_eq!(claims.sub_str(), Some("42"));
+    /// # Ok::<(), laravel_rust_jwt_auth_core::Error>(())
+    /// ```
+    pub fn from_json_bytes(bytes: &[u8], max_depth: usize) -> Result<Self, Error> {
+        crate::json::object(bytes, max_depth).map(Self)
+    }
+
+    /// Returns a string subject, like PHP `Payload::get('sub')` for string IDs.
+    pub fn sub_str(&self) -> Option<&str> {
+        self.sub().and_then(Value::as_str)
+    }
+
     /// Returns the string issuer (`iss`) claim, like PHP `Payload::get('iss')`.
     pub fn iss(&self) -> Option<&str> {
         self.get("iss").and_then(Value::as_str)

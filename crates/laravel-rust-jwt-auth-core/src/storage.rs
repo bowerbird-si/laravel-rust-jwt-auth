@@ -11,6 +11,8 @@ use crate::{Clock, Error, SystemClock};
 pub enum BlacklistEntry {
     /// PHP `valid_until`: the token remains usable strictly before this Unix second.
     GraceUntil(i64),
+    /// Immediately revoked, independently of the reader clock. Retention uses the store TTL.
+    Revoked,
     /// PHP `forever`: immediately and indefinitely revoked.
     Forever,
 }

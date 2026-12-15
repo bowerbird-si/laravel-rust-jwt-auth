@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use serde_json::{Map, Value};
 
-use crate::{Error, Manager, Payload, RefreshOptions, Token, subject_model_hash, verify_subject_model};
+use crate::{
+    Error, Manager, Payload, RefreshOptions, Token, subject_claims, verify_subject_model_with_config,
+};
 
 /// A subject that can issue tokens, corresponding to PHP `Contracts\JWTSubject`.
 pub trait JwtSubject {
@@ -39,16 +41,7 @@ impl Jwt {
         issuer: &str,
         inline_claims: Map<String, Value>,
     ) -> Result<Token, Error> {
-        let mut claims = Map::new();
-        claims.insert("sub".into(), subject.jwt_identifier().into());
-        if self.manager.config().lock_subject {
-            claims.insert(
-                "prv".into(),
-                subject_model_hash(subject.jwt_subject_model()).into(),
-            );
-        }
-        claims.extend(subject.jwt_custom_claims());
-        claims.extend(inline_claims);
+        let claims = subject_claims(subject, self.manager.config(), inline_claims)?;
         self.manager.issue(issuer, claims)
     }
 
@@ -79,6 +72,6 @@ impl Jwt {
 
     /// Checks an authenticated payload's model binding, like PHP `JWT::checkSubjectModel`.
     pub fn check_subject_model(&self, payload: &Payload, model_name: &str) -> bool {
-        verify_subject_model(payload, model_name)
+        verify_subject_model_with_config(payload, model_name, self.manager.config())
     }
 }

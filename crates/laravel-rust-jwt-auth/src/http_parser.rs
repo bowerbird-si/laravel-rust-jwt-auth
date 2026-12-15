@@ -150,9 +150,9 @@ impl TokenSource for RequestSource<'_> {
         if !self.decrypt_cookies {
             return Some(&cookie.raw);
         }
-        let decoded = cookie
-            .decrypted
-            .get_or_init(|| self.request.encrypter().ok()?.decrypt_string(&cookie.raw).ok());
+        let decoded = cookie.decrypted.get_or_init(|| {
+            laravel_rust_http::cookie::decrypt_value(name, &cookie.raw, self.request.encrypter().ok()?)
+        });
         if decoded.is_none() {
             self.invalid_cookie.set(true);
         }

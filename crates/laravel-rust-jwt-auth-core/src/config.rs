@@ -5,6 +5,9 @@ use crate::Algorithm;
 pub(crate) const DEFAULT_MAX_TOKEN_BYTES: usize = 16_384;
 pub(crate) const DEFAULT_MAX_JSON_DEPTH: usize = 32;
 
+/// Maximum configured JWT timestamp leeway, in seconds (one hour).
+pub const MAX_LEEWAY_SECS: i64 = 3_600;
+
 /// Framework-free settings from PHP's `config/jwt.php`.
 ///
 /// Start with `CoreConfig::default()` and assign any settings you need to change.
@@ -25,6 +28,12 @@ pub struct CoreConfig {
     pub persistent_claims: Vec<String>,
     /// PHP `lock_subject`. Bind tokens to the issuing subject model.
     pub lock_subject: bool,
+    /// Allow legacy tokens without a model binding when subject locking is enabled.
+    pub allow_unbound_subject: bool,
+    /// Require this exact issuer on received tokens.
+    pub expected_issuer: Option<String>,
+    /// Accept a token audience only if at least one entry matches this list.
+    pub expected_audiences: Vec<String>,
     /// PHP `leeway`, in seconds.
     pub leeway: i64,
     /// PHP `blacklist_enabled`. Enable revocation lookup and recording.
@@ -54,6 +63,9 @@ impl Default for CoreConfig {
                 .into(),
             persistent_claims: Vec::new(),
             lock_subject: true,
+            allow_unbound_subject: false,
+            expected_issuer: None,
+            expected_audiences: Vec::new(),
             leeway: 0,
             blacklist_enabled: true,
             blacklist_grace_period: 0,
