@@ -12,8 +12,24 @@ homepage = "https://oss.bowerbird.si/jwt-auth/"
 authors = ["Bowerbird SI"]
 
 [workspace.dependencies]
-# The framework, when a crate needs it (add `laravel-rust.workspace = true` to that crate):
-# laravel-rust = { version = "0.3", default-features = false }
+base64 = "0.22"
+ed25519-dalek = { version = "3", features = ["pkcs8", "pem", "zeroize"] }
+getrandom = { version = "0.4", features = ["sys_rng"] }
+hmac = "0.13"
+p256 = { version = "0.14", features = ["ecdsa", "pkcs8", "pem"] }
+p384 = { version = "0.14", features = ["ecdsa", "pkcs8", "pem"] }
+p521 = { version = "0.14", features = ["ecdsa", "pkcs8", "pem"] }
+# OpenSSL PKCS#8 imports can use PBES2 with 3DES. New keys use the PKCS#8 default AES cipher.
+pkcs8 = { version = "0.11", features = ["pem", "encryption", "std", "getrandom", "3des"] }
+rsa = { version = "0.10", features = ["pkcs1v15", "pkcs5", "getrandom"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+sha1 = "0.11"
+sha2 = { version = "0.11", features = ["oid"] }
+subtle = "2.6"
+thiserror = "2"
+zeroize = { version = "1.9", features = ["derive"] }
+
 [workspace.lints.rust]
 unsafe_code = "forbid"
 missing_docs = "deny"

@@ -1,0 +1,42 @@
+{
+  "schema": 1,
+  "now": 1700000000,
+  "cases": [
+    { "id": "token-valid-three-segments", "kind": "token_structure", "token": "aaa.bbb.ccc" },
+    { "id": "token-too-few-segments", "kind": "token_structure", "token": "aaa.bbb" },
+    { "id": "token-too-many-segments", "kind": "token_structure", "token": "aaa.bbb.ccc.ddd" },
+    { "id": "token-empty-segment", "kind": "token_structure", "token": "aaa..ccc" },
+    { "id": "token-surrounding-whitespace", "kind": "token_structure", "token": " aaa.bbb.ccc " },
+    { "id": "token-inner-whitespace", "kind": "token_structure", "token": "aaa. bbb.ccc" },
+
+    { "id": "factory-default-claims-ttl-60", "kind": "factory_defaults", "ttl": 60, "request_url": "https://api.example.test/login" },
+    { "id": "factory-default-claims-ttl-null", "kind": "factory_defaults", "ttl": null, "request_url": "https://api.example.test/login" },
+    { "id": "factory-custom-claims-override", "kind": "factory_custom_override", "ttl": 60, "request_url": "https://api.example.test/login", "subject_claims": { "role": "user", "tenant": "acme" }, "inline_claims": { "role": "admin" } },
+
+    { "id": "validate-exp-exact-now-valid", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "claims": { "iss": "https://api.example.test", "iat": 1699996400, "nbf": 1699996400, "exp": 1700000000, "sub": "42", "jti": "j1" } },
+    { "id": "validate-exp-one-second-past-expired", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "claims": { "iss": "https://api.example.test", "iat": 1699996400, "nbf": 1699996400, "exp": 1699999999, "sub": "42", "jti": "j1" } },
+    { "id": "validate-exp-within-leeway-valid", "kind": "payload_validate", "now": 1700000000, "leeway": 10, "claims": { "iss": "https://api.example.test", "iat": 1699996400, "nbf": 1699996400, "exp": 1699999990, "sub": "42", "jti": "j1" } },
+    { "id": "validate-exp-beyond-leeway-expired", "kind": "payload_validate", "now": 1700000000, "leeway": 10, "claims": { "iss": "https://api.example.test", "iat": 1699996400, "nbf": 1699996400, "exp": 1699999989, "sub": "42", "jti": "j1" } },
+
+    { "id": "validate-nbf-exact-now-valid", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000000, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+    { "id": "validate-nbf-future-invalid", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000001, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+    { "id": "validate-nbf-within-leeway-valid", "kind": "payload_validate", "now": 1700000000, "leeway": 10, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000010, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+    { "id": "validate-nbf-beyond-leeway-invalid", "kind": "payload_validate", "now": 1700000000, "leeway": 10, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000011, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+
+    { "id": "validate-iat-exact-now-valid", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000000, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+    { "id": "validate-iat-future-invalid", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "claims": { "iss": "https://api.example.test", "iat": 1700000001, "nbf": 1700000000, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+    { "id": "validate-iat-within-leeway-valid", "kind": "payload_validate", "now": 1700000000, "leeway": 10, "claims": { "iss": "https://api.example.test", "iat": 1700000010, "nbf": 1700000000, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+
+    { "id": "validate-required-missing-sub", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000000, "exp": 1700003600, "jti": "j1" } },
+    { "id": "validate-required-missing-jti", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000000, "exp": 1700003600, "sub": "42" } },
+    { "id": "validate-required-custom-list", "kind": "payload_validate", "now": 1700000000, "leeway": 0, "required_claims": ["sub", "iat"], "claims": { "iat": 1700000000, "sub": "42" } },
+
+    { "id": "validate-refresh-expired-exp-within-refresh-ttl-valid", "kind": "payload_validate", "now": 1700010000, "leeway": 0, "refresh_flow": true, "refresh_ttl": 20160, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000000, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+    { "id": "validate-refresh-exact-boundary-valid", "kind": "payload_validate", "now": 1701209600, "leeway": 0, "refresh_flow": true, "refresh_ttl": 20160, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000000, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+    { "id": "validate-refresh-past-refresh-ttl-expired", "kind": "payload_validate", "now": 1701209601, "leeway": 0, "refresh_flow": true, "refresh_ttl": 20160, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000000, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+    { "id": "validate-refresh-ttl-null-unlimited", "kind": "payload_validate", "now": 1800000000, "leeway": 0, "refresh_flow": true, "refresh_ttl": null, "claims": { "iss": "https://api.example.test", "iat": 1700000000, "nbf": 1700000000, "exp": 1700003600, "sub": "42", "jti": "j1" } },
+
+    { "id": "prv-subject-hash-match-and-mismatch", "kind": "subject_lock", "model_a": "App\\Models\\User", "model_b": "App\\Models\\Admin" },
+    { "id": "payload-matches-and-strict", "kind": "payload_matches", "now": 1700000000 }
+  ]
+}

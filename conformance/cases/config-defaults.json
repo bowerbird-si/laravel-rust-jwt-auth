@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "cases": [
+    { "id": "config-default-secret", "key": "secret" },
+    { "id": "config-default-keys", "key": "keys" },
+    { "id": "config-default-ttl", "key": "ttl" },
+    { "id": "config-default-refresh-iat", "key": "refresh_iat" },
+    { "id": "config-default-refresh-ttl", "key": "refresh_ttl" },
+    { "id": "config-default-algo", "key": "algo" },
+    { "id": "config-default-required-claims", "key": "required_claims" },
+    { "id": "config-default-persistent-claims", "key": "persistent_claims" },
+    { "id": "config-default-lock-subject", "key": "lock_subject" },
+    { "id": "config-default-leeway", "key": "leeway" },
+    { "id": "config-default-blacklist-enabled", "key": "blacklist_enabled" },
+    { "id": "config-default-blacklist-grace-period", "key": "blacklist_grace_period" },
+    { "id": "config-default-show-blacklist-exception", "key": "show_black_list_exception" },
+    { "id": "config-default-decrypt-cookies", "key": "decrypt_cookies" },
+    { "id": "config-default-cookie-key-name", "key": "cookie_key_name" },
+    { "id": "config-default-providers", "key": "providers" }
+  ]
+}

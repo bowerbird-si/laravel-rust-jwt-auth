@@ -5,7 +5,7 @@ schema = 1
 [upstream]
 package = "php-open-source-saver/jwt-auth"
 version = "2.10.0"
-commit = "d0089327dc53b03dac0f68dae7cbf9fc4618543b"     # the full commit SHA of that release
+commit = "d0089327dc53b03dac0f68dae7cbf9fc4618543b"
 license = "MIT"
 url = "https://github.com/PHP-Open-Source-Saver/jwt-auth"
 
@@ -15,7 +15,18 @@ image = "dunglas/frankenphp:1.13.1-php8.5-bookworm@sha256:0e36938ef0ec00d872c1cb
 php = "8.5"
 
 [environment.packages]
+"illuminate/auth" = "v13.46.0"
+"illuminate/cache" = "v13.46.0"
+"illuminate/config" = "v13.46.0"
+"illuminate/container" = "v13.46.0"
+"illuminate/events" = "v13.46.0"
+"illuminate/http" = "v13.46.0"
+"illuminate/routing" = "v13.46.0"
+"illuminate/support" = "v13.46.0"
+"lcobucci/jwt" = "5.7.0"
+"nesbot/carbon" = "3.15.2"
 "php-open-source-saver/jwt-auth" = "v2.10.0"
+"symfony/http-foundation" = "v8.2.1"
 
 [regenerate]
 setup = "install-php-extensions @composer >/dev/null"
@@ -23,19 +34,616 @@ command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 0
+count = 112
 source = "self"
 
 [parity]
 level = "partial"
 verified = 2026-12-15
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# ---------------------------------------------------------------------------
+# Configuration defaults (config/config.php)
+# ---------------------------------------------------------------------------
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of php-open-source-saver/jwt-auth"
+id = "config.secret"
+upstream = "config('jwt.secret') / JWT_SECRET (default null)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-secret",
+]
+
+[[ability]]
+id = "config.keys"
+upstream = "config('jwt.keys.{public,private,passphrase}') / JWT_PUBLIC_KEY, JWT_PRIVATE_KEY, JWT_PASSPHRASE (default null)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-keys",
+]
+
+[[ability]]
+id = "config.ttl"
+upstream = "config('jwt.ttl') / JWT_TTL (default 60 minutes, nullable)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-ttl",
+]
+
+[[ability]]
+id = "config.refresh_ttl"
+upstream = "config('jwt.refresh_ttl') / JWT_REFRESH_TTL (default 20160 minutes, nullable)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-refresh-ttl",
+]
+
+[[ability]]
+id = "config.refresh_iat"
+upstream = "config('jwt.refresh_iat') / JWT_REFRESH_IAT (default false)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-refresh-iat",
+]
+
+[[ability]]
+id = "config.algo"
+upstream = "config('jwt.algo') / JWT_ALGO (default 'HS256')"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-algo",
+]
+
+[[ability]]
+id = "config.required_claims"
+upstream = "config('jwt.required_claims') (default ['iss','iat','exp','nbf','sub','jti'])"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-required-claims",
+]
+
+[[ability]]
+id = "config.persistent_claims"
+upstream = "config('jwt.persistent_claims') (default [])"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-persistent-claims",
+]
+
+[[ability]]
+id = "config.lock_subject"
+upstream = "config('jwt.lock_subject') (default true)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-lock-subject",
+]
+
+[[ability]]
+id = "config.leeway"
+upstream = "config('jwt.leeway') / JWT_LEEWAY (default 0 seconds)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-leeway",
+]
+
+[[ability]]
+id = "config.blacklist_enabled"
+upstream = "config('jwt.blacklist_enabled') / JWT_BLACKLIST_ENABLED (default true)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-blacklist-enabled",
+]
+
+[[ability]]
+id = "config.blacklist_grace_period"
+upstream = "config('jwt.blacklist_grace_period') / JWT_BLACKLIST_GRACE_PERIOD (default 0 seconds)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-blacklist-grace-period",
+]
+
+[[ability]]
+id = "config.show_black_list_exception"
+upstream = "config('jwt.show_black_list_exception') / JWT_SHOW_BLACKLIST_EXCEPTION (default true)"
+status = "diverged"
+core = false
+reason = "When the blacklist is enabled, revoked tokens are always rejected with Error::TokenBlacklisted (fail-closed); log output is controlled through tracing rather than suppressing the revocation error."
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
+  "conformance/fixtures/config-defaults.json#config-default-show-blacklist-exception",
+  "conformance/fixtures/manager-and-blacklist.json#manager-show-blacklist-exception-false",
+]
+
+[[ability]]
+id = "config.decrypt_cookies"
+upstream = "config('jwt.decrypt_cookies') (default false)"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-decrypt-cookies",
+]
+
+[[ability]]
+id = "config.cookie_key_name"
+upstream = "config('jwt.cookie_key_name') (default 'token')"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-cookie-key-name",
+]
+
+[[ability]]
+id = "config.providers"
+upstream = "config('jwt.providers.{jwt,auth,storage}') PHP class-name bindings"
+status = "diverged"
+core = false
+reason = "Laravel for Rust wires typed Rust implementations and traits (JwtSigner/JwtVerifier, UserProvider, BlacklistStorage) via JwtAuthServiceProvider rather than PHP class-name strings."
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::config_defaults",
+  "conformance/fixtures/config-defaults.json#config-default-providers",
+]
+
+# ---------------------------------------------------------------------------
+# JWT Signing & Verification (Providers\JWT\Lcobucci + lcobucci/jwt 5.7.0)
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "jwt.sign_hmac"
+upstream = "Lcobucci HS256, HS384, HS512 symmetric signing and verification"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::signing",
+  "conformance/fixtures/signing.json#sign-hs256-roundtrip",
+  "conformance/fixtures/signing.json#sign-hs384-roundtrip",
+  "conformance/fixtures/signing.json#sign-hs512-roundtrip",
+]
+
+[[ability]]
+id = "jwt.sign_rsa"
+upstream = "Lcobucci RS256, RS384, RS512 asymmetric signing and verification (including encrypted PEM passphrase)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::signing",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::accepts_pkcs1_and_sec1_private_keys_and_pkcs1_public_keys",
+  "conformance/fixtures/signing.json#sign-rs256-roundtrip",
+  "conformance/fixtures/signing.json#sign-rs384-roundtrip",
+  "conformance/fixtures/signing.json#sign-rs512-roundtrip",
+  "conformance/fixtures/signing.json#sign-rs256-encrypted-passphrase",
+]
+
+[[ability]]
+id = "jwt.sign_ecdsa"
+upstream = "Lcobucci ES256, ES384, ES512 ECDSA signing and verification (IEEE P1363 R||S)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::signing",
+  "conformance/fixtures/signing.json#sign-es256-roundtrip",
+  "conformance/fixtures/signing.json#sign-es384-roundtrip",
+  "conformance/fixtures/signing.json#sign-es512-roundtrip",
+]
+
+[[ability]]
+id = "jwt.sign_eddsa"
+upstream = "lcobucci/jwt EdDSA (Ed25519) signing and verification"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::signing",
+  "conformance/fixtures/signing.json#sign-eddsa-roundtrip",
+]
+
+[[ability]]
+id = "jwt.secret_missing"
+upstream = "Provider rejects missing secrets/keys (SecretMissingException) and weak HMAC/RSA keys"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::signing",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::enforces_secret_and_rsa_limits",
+  "conformance/fixtures/signing.json#sign-missing-secret-throws",
+  "conformance/fixtures/signing.json#sign-short-hs256-secret-rejected",
+  "conformance/fixtures/signing.json#sign-short-rsa1024-key-rejected",
+]
+
+[[ability]]
+id = "jwt.alg_security"
+upstream = "Reject alg:none, algorithm confusion/mismatch, tampered tokens, unknown kid, and duplicate JSON keys"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::signing",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::rejects_algorithm_confusion",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::requires_valid_key_ids_and_exact_algorithm",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::rejects_duplicate_keys_at_any_depth",
+  "conformance/fixtures/signing.json#sign-alg-none-rejected",
+  "conformance/fixtures/signing.json#sign-alg-confusion-hs256-with-rsa-pub-rejected",
+  "conformance/fixtures/signing.json#sign-tampered-payload-fails",
+]
+
+[[ability]]
+id = "jwt.namshi_provider"
+upstream = "Providers\\JWT\\Namshi legacy JWT signing provider"
+status = "diverged"
+core = false
+reason = "The deprecated Namshi provider is omitted; signing and verification use audited RustCrypto primitives matching Lcobucci and lcobucci/jwt 5.7.0."
+
+# ---------------------------------------------------------------------------
+# Token & Payload Validation (Token, Claims, Factory, Validators)
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "token.structure_validation"
+upstream = "TokenValidator::check() requires three non-empty dot-separated segments with no whitespace"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::enforces_token_size_depth_and_canonical_segments",
+  "conformance/fixtures/claims-and-validation.json#token-valid-three-segments",
+  "conformance/fixtures/claims-and-validation.json#token-too-few-segments",
+  "conformance/fixtures/claims-and-validation.json#token-surrounding-whitespace",
+]
+
+[[ability]]
+id = "claims.factory_defaults"
+upstream = "Claims\\Factory and Factory generate iss, iat, exp (omitted when ttl is null), nbf, and 16-char jti"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "conformance/fixtures/claims-and-validation.json#factory-default-claims-ttl-60",
+  "conformance/fixtures/claims-and-validation.json#factory-default-claims-ttl-null",
+]
+
+[[ability]]
+id = "claims.custom_and_overwrite"
+upstream = "Custom claims precedence: inline claims override JWTSubject claims override default claims"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "conformance/fixtures/claims-and-validation.json#factory-custom-claims-override",
+]
+
+[[ability]]
+id = "claims.validate_exp"
+upstream = "Expiration (exp) validation with leeway throws TokenExpiredException"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::rejects_timestamp_type_errors_and_overflow",
+  "conformance/fixtures/claims-and-validation.json#validate-exp-exact-now-valid",
+  "conformance/fixtures/claims-and-validation.json#validate-exp-one-second-past-expired",
+  "conformance/fixtures/claims-and-validation.json#validate-exp-within-leeway-valid",
+  "conformance/fixtures/claims-and-validation.json#validate-exp-beyond-leeway-expired",
+]
+
+[[ability]]
+id = "claims.validate_nbf"
+upstream = "NotBefore (nbf) validation with leeway throws TokenInvalidException"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "conformance/fixtures/claims-and-validation.json#validate-nbf-exact-now-valid",
+  "conformance/fixtures/claims-and-validation.json#validate-nbf-future-invalid",
+  "conformance/fixtures/claims-and-validation.json#validate-nbf-within-leeway-valid",
+  "conformance/fixtures/claims-and-validation.json#validate-nbf-beyond-leeway-invalid",
+]
+
+[[ability]]
+id = "claims.validate_iat"
+upstream = "IssuedAt (iat) validation rejects future timestamps with configured leeway"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::rejects_timestamp_type_errors_and_overflow",
+  "conformance/fixtures/claims-and-validation.json#validate-iat-exact-now-valid",
+  "conformance/fixtures/claims-and-validation.json#validate-iat-future-invalid",
+  "conformance/fixtures/claims-and-validation.json#validate-iat-within-leeway-valid",
+]
+
+[[ability]]
+id = "claims.validate_required"
+upstream = "PayloadValidator enforces presence of all required_claims"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "conformance/fixtures/claims-and-validation.json#validate-required-missing-sub",
+  "conformance/fixtures/claims-and-validation.json#validate-required-missing-jti",
+  "conformance/fixtures/claims-and-validation.json#validate-required-custom-list",
+]
+
+[[ability]]
+id = "claims.validate_refresh_ttl"
+upstream = "IssuedAt::validateRefresh() checks iat + refresh_ttl*60 (or unlimited when refresh_ttl is null)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::refresh_applies_leeway_at_the_exact_boundary",
+  "conformance/fixtures/claims-and-validation.json#validate-refresh-expired-exp-within-refresh-ttl-valid",
+  "conformance/fixtures/claims-and-validation.json#validate-refresh-exact-boundary-valid",
+  "conformance/fixtures/claims-and-validation.json#validate-refresh-past-refresh-ttl-expired",
+  "conformance/fixtures/claims-and-validation.json#validate-refresh-ttl-null-unlimited",
+]
+
+[[ability]]
+id = "claims.subject_lock_prv"
+upstream = "lock_subject embeds prv = sha1(model) and JWT::checkSubjectModel() verifies it"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "conformance/fixtures/claims-and-validation.json#prv-subject-hash-match-and-mismatch",
+]
+
+[[ability]]
+id = "claims.audience_and_accessors"
+upstream = "Audience (string or array) and Payload::get, hasKey, matches, matchesStrict, immutability"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::signing",
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "conformance/fixtures/signing.json#sign-hs256-custom-claims-and-aud-array",
+  "conformance/fixtures/claims-and-validation.json#payload-matches-and-strict",
+]
+
+# ---------------------------------------------------------------------------
+# Manager, Refresh & Blacklist
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "manager.encode_decode"
+upstream = "Manager::encode() and Manager::decode(token, checkBlacklist)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::debug_and_errors_redact_sensitive_data",
+  "conformance/fixtures/manager-and-blacklist.json#manager-invalidate-and-reject",
+]
+
+[[ability]]
+id = "manager.refresh"
+upstream = "Manager::refresh(token, forceForever, resetClaims) with refresh_iat and persistent_claims"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::concurrent_refresh_with_zero_grace_issues_one_replacement",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::refresh_preserves_binding_and_regenerates_time_claims_and_id",
+  "conformance/fixtures/manager-and-blacklist.json#manager-refresh-preserves-iat-and-persistent-claims",
+  "conformance/fixtures/manager-and-blacklist.json#manager-refresh-without-reset-keeps-claims",
+  "conformance/fixtures/manager-and-blacklist.json#manager-refresh-with-refresh-iat-true",
+  "conformance/fixtures/manager-and-blacklist.json#manager-refresh-already-blacklisted-fails",
+  "conformance/fixtures/manager-and-blacklist.json#manager-refresh-past-refresh-ttl-fails",
+]
+
+[[ability]]
+id = "manager.invalidate"
+upstream = "Manager::invalidate(token, forceForever) blacklists token or errors when blacklist disabled"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
+  "conformance/fixtures/manager-and-blacklist.json#manager-invalidate-and-reject",
+  "conformance/fixtures/manager-and-blacklist.json#manager-invalidate-forever",
+  "conformance/fixtures/manager-and-blacklist.json#manager-invalidate-blacklist-disabled-fails",
+]
+
+[[ability]]
+id = "blacklist.add_has_remove_clear"
+upstream = "Blacklist::add, addForever, has, remove, clear, custom key, and expiry TTL calculation"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::unlimited_refresh_keeps_revocation_and_expired_storage_is_reusable",
+  "conformance/fixtures/manager-and-blacklist.json#blacklist-add-without-exp-stores-forever",
+  "conformance/fixtures/manager-and-blacklist.json#blacklist-ttl-calculation",
+  "conformance/fixtures/manager-and-blacklist.json#blacklist-remove-and-clear",
+]
+
+[[ability]]
+id = "blacklist.grace_period"
+upstream = "Blacklist grace period keeps revoked token valid until valid_until without extending on repeat add"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::concurrent_refresh_never_extends_an_existing_grace_deadline",
+  "conformance/fixtures/manager-and-blacklist.json#blacklist-grace-before-deadline-valid",
+  "conformance/fixtures/manager-and-blacklist.json#blacklist-grace-at-exact-deadline-blacklisted",
+  "conformance/fixtures/manager-and-blacklist.json#blacklist-grace-after-deadline-blacklisted",
+  "conformance/fixtures/manager-and-blacklist.json#blacklist-add-idempotent-no-extend",
+]
+
+[[ability]]
+id = "storage.laravel_cache"
+upstream = "Providers\\Storage\\Illuminate stores blacklist entries in the Laravel cache"
 status = "planned"
 core = true
+
+# ---------------------------------------------------------------------------
+# HTTP Token Parsers (Http\Parser\*)
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "parser.chain"
+upstream = "Http\\Parser\\Parser chain priority order, hasToken, parseToken, setChain, addParser"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::http_parsers",
+  "conformance/fixtures/http-parsers.json#parser-chain-priority-order",
+  "conformance/fixtures/http-parsers.json#parser-chain-fallback-to-cookie",
+  "conformance/fixtures/http-parsers.json#parser-chain-empty-returns-null",
+]
+
+[[ability]]
+id = "parser.auth_headers"
+upstream = "Http\\Parser\\AuthHeaders parses Authorization Bearer (case-insensitive, comma-separated, alt vars)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::http_parsers",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::rejects_header_injection_and_cookie_decryption_failures",
+  "conformance/fixtures/http-parsers.json#parser-auth-header-standard-bearer",
+  "conformance/fixtures/http-parsers.json#parser-auth-header-lowercase-prefix",
+  "conformance/fixtures/http-parsers.json#parser-auth-header-comma-separated",
+  "conformance/fixtures/http-parsers.json#parser-auth-header-custom-name-and-prefix",
+  "conformance/fixtures/http-parsers.json#parser-auth-header-alt-server-var",
+  "conformance/fixtures/http-parsers.json#parser-auth-header-missing-prefix",
+]
+
+[[ability]]
+id = "parser.query_string"
+upstream = "Http\\Parser\\QueryString extracts token from query parameters"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::http_parsers",
+  "conformance/fixtures/http-parsers.json#parser-query-string-default",
+  "conformance/fixtures/http-parsers.json#parser-query-string-custom-key",
+]
+
+[[ability]]
+id = "parser.input_source"
+upstream = "Http\\Parser\\InputSource extracts token from request body input"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::http_parsers",
+  "conformance/fixtures/http-parsers.json#parser-input-source-post-body",
+]
+
+[[ability]]
+id = "parser.route_params"
+upstream = "Http\\Parser\\RouteParams extracts token from route parameters"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::http_parsers",
+  "conformance/fixtures/http-parsers.json#parser-route-params-default",
+]
+
+[[ability]]
+id = "parser.cookies"
+upstream = "Http\\Parser\\Cookies extracts token from cookies with optional decryption"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::http_parsers",
+  "crates/laravel-rust-jwt-auth-core/tests/security.rs::rejects_header_injection_and_cookie_decryption_failures",
+  "conformance/fixtures/http-parsers.json#parser-cookies-default-plain",
+  "conformance/fixtures/http-parsers.json#parser-cookies-custom-key",
+]
+
+[[ability]]
+id = "parser.lumen_route_params"
+upstream = "Http\\Parser\\LumenRouteParams Lumen-specific route parameter parser"
+status = "diverged"
+core = false
+reason = "Lumen is a separate PHP micro-framework; Laravel for Rust uses RouteParams for route parameter extraction."
+
+# ---------------------------------------------------------------------------
+# JWT Service, Guard, Middleware, Provider & Console
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "jwt.subject_and_check"
+upstream = "JWT::fromSubject, fromUser, check, checkOrFail, payload, getClaim, setToken, unsetToken"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::claims_and_validation",
+  "conformance/fixtures/claims-and-validation.json#factory-custom-claims-override",
+]
+
+[[ability]]
+id = "guard.request_guard"
+upstream = "JWTGuard implementing Laravel Guard (user, id, userOrFail, attempt, validate, login, logout, refresh, invalidate, tokenById, once, onceUsingId, byId)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "middleware.authenticate"
+upstream = "Http\\Middleware\\Authenticate (jwt.auth) requires valid JWT and user, returns 401 with WWW-Authenticate: jwt-auth"
+status = "planned"
+core = true
+
+[[ability]]
+id = "middleware.check"
+upstream = "Http\\Middleware\\Check (jwt.check) optionally authenticates when a token is present"
+status = "planned"
+core = false
+
+[[ability]]
+id = "middleware.refresh_token"
+upstream = "Http\\Middleware\\RefreshToken (jwt.refresh) refreshes token and sets Authorization: Bearer response header"
+status = "planned"
+core = true
+
+[[ability]]
+id = "middleware.authenticate_and_renew"
+upstream = "Http\\Middleware\\AuthenticateAndRenew (jwt.renew) authenticates request and attaches refreshed Authorization: Bearer header"
+status = "planned"
+core = false
+
+[[ability]]
+id = "provider.register_and_boot"
+upstream = "LaravelServiceProvider registers JWT config, blacklist storage, manager, guard, and commands"
+status = "planned"
+core = true
+
+[[ability]]
+id = "provider.publish_and_lumen"
+upstream = "vendor:publish PHP config, LumenServiceProvider, and Octane facade clearing"
+status = "diverged"
+core = false
+reason = "Laravel for Rust loads typed JwtConfig from JWT_* environment variables and uses request-scoped immutable services without global facade caches or Lumen bindings."
+
+[[ability]]
+id = "console.jwt_secret"
+upstream = "jwt:secret Artisan command generates a 64-character secret and writes JWT_SECRET/JWT_ALGO to .env"
+status = "planned"
+core = true
+
+[[ability]]
+id = "console.jwt_generate_certs"
+upstream = "jwt:generate-certs Artisan command generates RSA/EC/Ed25519 keypairs and writes key paths to .env"
+status = "planned"
+core = false

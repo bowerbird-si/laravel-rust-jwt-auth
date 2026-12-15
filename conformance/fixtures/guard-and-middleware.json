@@ -1,0 +1,81 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "guard-attempt-and-user",
+            "kind": "guard_attempt_and_user",
+            "attempt_returned_token": true,
+            "logged_in_user_id": "42",
+            "bearer_user_id": "42",
+            "bearer_claim_role": "member"
+        },
+        {
+            "id": "guard-attempt-wrong-credentials",
+            "kind": "guard_attempt_wrong_credentials",
+            "attempt_result": false,
+            "user_is_null": true
+        },
+        {
+            "id": "guard-validate-and-once",
+            "kind": "guard_validate_and_once",
+            "validate_valid": true,
+            "validate_invalid": false,
+            "user_after_validate_is_null": true,
+            "once_valid": true,
+            "user_after_once": "42"
+        },
+        {
+            "id": "guard-login-logout-invalidate",
+            "kind": "guard_login_logout_invalidate",
+            "user_after_logout_is_null": true,
+            "user_with_logged_out_token_is_null": true
+        },
+        {
+            "id": "guard-token-by-id-and-by-id",
+            "kind": "guard_token_by_id_and_by_id",
+            "token_by_id_found": true,
+            "token_by_id_missing_is_null": true,
+            "by_id_found": true,
+            "by_id_user": "42"
+        },
+        {
+            "id": "guard-subject-lock-mismatch-returns-null",
+            "kind": "guard_subject_lock_mismatch",
+            "user_is_null_on_prv_mismatch": true
+        },
+        {
+            "id": "guard-user-or-fail-throws-when-guest",
+            "kind": "guard_user_or_fail_guest",
+            "exception_class": "UserNotDefinedException"
+        },
+        {
+            "id": "middleware-authenticate-valid-and-missing",
+            "kind": "middleware_authenticate",
+            "valid_status": 200,
+            "missing_status": 401,
+            "missing_www_authenticate": "jwt-auth"
+        },
+        {
+            "id": "middleware-check-passes-guest-and-auth",
+            "kind": "middleware_check",
+            "guest_status": 200,
+            "auth_status": 200,
+            "authenticated_user_id": "42"
+        },
+        {
+            "id": "middleware-refresh-sets-auth-header",
+            "kind": "middleware_refresh",
+            "status": 200,
+            "has_bearer_header": true,
+            "token_rotated": true
+        },
+        {
+            "id": "middleware-authenticate-and-renew",
+            "kind": "middleware_renew",
+            "status": 200,
+            "authenticated_user_id": "42",
+            "has_bearer_header": true,
+            "token_rotated": true
+        }
+    ]
+}

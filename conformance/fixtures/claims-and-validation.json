@@ -1,0 +1,292 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "token-valid-three-segments",
+            "kind": "token_structure",
+            "token": "aaa.bbb.ccc",
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "token-too-few-segments",
+            "kind": "token_structure",
+            "token": "aaa.bbb",
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "Wrong number of segments"
+        },
+        {
+            "id": "token-too-many-segments",
+            "kind": "token_structure",
+            "token": "aaa.bbb.ccc.ddd",
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "Wrong number of segments"
+        },
+        {
+            "id": "token-empty-segment",
+            "kind": "token_structure",
+            "token": "aaa..ccc",
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "Malformed token"
+        },
+        {
+            "id": "token-surrounding-whitespace",
+            "kind": "token_structure",
+            "token": " aaa.bbb.ccc ",
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "Malformed token"
+        },
+        {
+            "id": "token-inner-whitespace",
+            "kind": "token_structure",
+            "token": "aaa. bbb.ccc",
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "Malformed token"
+        },
+        {
+            "id": "factory-default-claims-ttl-60",
+            "kind": "factory_defaults",
+            "ttl": 60,
+            "iss": "https://api.example.test/login",
+            "iat": 1700000000,
+            "nbf": 1700000000,
+            "has_exp": true,
+            "exp": 1700003600,
+            "sub": "42",
+            "jti_length": 16,
+            "jti_alphanumeric": true,
+            "jti_unique": true
+        },
+        {
+            "id": "factory-default-claims-ttl-null",
+            "kind": "factory_defaults",
+            "ttl": null,
+            "iss": "https://api.example.test/login",
+            "iat": 1700000000,
+            "nbf": 1700000000,
+            "has_exp": false,
+            "exp": null,
+            "sub": "42",
+            "jti_length": 16,
+            "jti_alphanumeric": true,
+            "jti_unique": true
+        },
+        {
+            "id": "factory-custom-claims-override",
+            "kind": "factory_custom_override",
+            "role": "admin",
+            "tenant": "acme",
+            "sub": "42",
+            "prv": "65085b72e5a2634882a323d117c301b859b2ec71",
+            "expected_prv": "65085b72e5a2634882a323d117c301b859b2ec71"
+        },
+        {
+            "id": "validate-exp-exact-now-valid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "validate-exp-one-second-past-expired",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": false,
+            "exception_class": "TokenExpiredException",
+            "exception_message": "Token has expired"
+        },
+        {
+            "id": "validate-exp-within-leeway-valid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 10,
+            "refresh_flow": false,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "validate-exp-beyond-leeway-expired",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 10,
+            "refresh_flow": false,
+            "valid": false,
+            "exception_class": "TokenExpiredException",
+            "exception_message": "Token has expired"
+        },
+        {
+            "id": "validate-nbf-exact-now-valid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "validate-nbf-future-invalid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "Not Before (nbf) timestamp cannot be in the future"
+        },
+        {
+            "id": "validate-nbf-within-leeway-valid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 10,
+            "refresh_flow": false,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "validate-nbf-beyond-leeway-invalid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 10,
+            "refresh_flow": false,
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "Not Before (nbf) timestamp cannot be in the future"
+        },
+        {
+            "id": "validate-iat-exact-now-valid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "validate-iat-future-invalid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": false,
+            "exception_class": "InvalidClaimException",
+            "exception_message": "Invalid value provided for claim [iat]"
+        },
+        {
+            "id": "validate-iat-within-leeway-valid",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 10,
+            "refresh_flow": false,
+            "valid": false,
+            "exception_class": "InvalidClaimException",
+            "exception_message": "Invalid value provided for claim [iat]"
+        },
+        {
+            "id": "validate-required-missing-sub",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "JWT payload does not contain the required claims"
+        },
+        {
+            "id": "validate-required-missing-jti",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": false,
+            "exception_class": "TokenInvalidException",
+            "exception_message": "JWT payload does not contain the required claims"
+        },
+        {
+            "id": "validate-required-custom-list",
+            "kind": "payload_validate",
+            "now": 1700000000,
+            "leeway": 0,
+            "refresh_flow": false,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "validate-refresh-expired-exp-within-refresh-ttl-valid",
+            "kind": "payload_validate",
+            "now": 1700010000,
+            "leeway": 0,
+            "refresh_flow": true,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "validate-refresh-exact-boundary-valid",
+            "kind": "payload_validate",
+            "now": 1701209600,
+            "leeway": 0,
+            "refresh_flow": true,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "validate-refresh-past-refresh-ttl-expired",
+            "kind": "payload_validate",
+            "now": 1701209601,
+            "leeway": 0,
+            "refresh_flow": true,
+            "valid": false,
+            "exception_class": "TokenExpiredException",
+            "exception_message": "Token has expired and can no longer be refreshed"
+        },
+        {
+            "id": "validate-refresh-ttl-null-unlimited",
+            "kind": "payload_validate",
+            "now": 1800000000,
+            "leeway": 0,
+            "refresh_flow": true,
+            "valid": true,
+            "exception_class": null,
+            "exception_message": null
+        },
+        {
+            "id": "prv-subject-hash-match-and-mismatch",
+            "kind": "subject_lock",
+            "model_a": "App\\Models\\User",
+            "model_b": "App\\Models\\Admin",
+            "model_a_sha1": "23bd5c8949f600adb39e701c400872db7a5976f7",
+            "model_b_sha1": "df883db97bd05ef8ff85082d686c45e832e593a9",
+            "match_same_model": true,
+            "match_other_model": false,
+            "match_when_prv_absent": true
+        },
+        {
+            "id": "payload-matches-and-strict",
+            "kind": "payload_matches",
+            "has_sub": true,
+            "has_missing": false,
+            "matches_loose_int_str": true,
+            "matches_strict_int_str": false,
+            "matches_strict_exact": true,
+            "matches_empty": false,
+            "immutable_exception": "PayloadException"
+        }
+    ]
+}

@@ -1,0 +1,22 @@
+{
+  "schema": 1,
+  "now": 1700000000,
+  "cases": [
+    { "id": "manager-invalidate-and-reject", "kind": "invalidate", "force_forever": false, "grace_period": 0, "check_offset_secs": 0 },
+    { "id": "manager-invalidate-forever", "kind": "invalidate", "force_forever": true, "grace_period": 30, "check_offset_secs": 0 },
+    { "id": "manager-invalidate-blacklist-disabled-fails", "kind": "invalidate_disabled" },
+    { "id": "manager-show-blacklist-exception-false", "kind": "show_blacklist_exception_false" },
+    { "id": "blacklist-grace-before-deadline-valid", "kind": "grace_period", "grace_period": 30, "check_offset_secs": 29 },
+    { "id": "blacklist-grace-at-exact-deadline-blacklisted", "kind": "grace_period", "grace_period": 30, "check_offset_secs": 30 },
+    { "id": "blacklist-grace-after-deadline-blacklisted", "kind": "grace_period", "grace_period": 30, "check_offset_secs": 31 },
+    { "id": "blacklist-add-idempotent-no-extend", "kind": "grace_idempotent", "grace_period": 30, "second_add_offset_secs": 20, "check_offset_secs": 30 },
+    { "id": "blacklist-add-without-exp-stores-forever", "kind": "no_exp_forever" },
+    { "id": "blacklist-ttl-calculation", "kind": "ttl_calculation", "ttl_minutes": 60, "refresh_ttl_minutes": 20160 },
+    { "id": "blacklist-remove-and-clear", "kind": "remove_and_clear" },
+    { "id": "manager-refresh-preserves-iat-and-persistent-claims", "kind": "refresh", "refresh_iat": false, "reset_claims": true, "persistent_claims": ["tenant"], "refresh_offset_secs": 7200, "extra_claims": { "role": "refreshed" } },
+    { "id": "manager-refresh-without-reset-keeps-claims", "kind": "refresh", "refresh_iat": false, "reset_claims": false, "persistent_claims": ["tenant"], "refresh_offset_secs": 7200, "extra_claims": { "role": "refreshed" } },
+    { "id": "manager-refresh-with-refresh-iat-true", "kind": "refresh", "refresh_iat": true, "reset_claims": true, "persistent_claims": ["tenant"], "refresh_offset_secs": 7200, "extra_claims": {} },
+    { "id": "manager-refresh-already-blacklisted-fails", "kind": "refresh_blacklisted" },
+    { "id": "manager-refresh-past-refresh-ttl-fails", "kind": "refresh_expired_window" }
+  ]
+}

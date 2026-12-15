@@ -1,0 +1,40 @@
+{
+  "schema": 1,
+  "now": 1700000000,
+  "base_claims": {
+    "iss": "https://api.example.test/auth/login",
+    "iat": 1700000000,
+    "nbf": 1700000000,
+    "exp": 1700003600,
+    "sub": "42",
+    "jti": "jti-synthetic-0001",
+    "prv": "23bd5c8949f600adb39e701c400872db7a5976f7"
+  },
+  "cases": [
+    { "id": "sign-hs256-roundtrip", "kind": "encode_decode", "algo": "HS256", "key_ref": "hs256_secret", "deterministic_sig": true },
+    { "id": "sign-hs384-roundtrip", "kind": "encode_decode", "algo": "HS384", "key_ref": "hs384_secret", "deterministic_sig": true },
+    { "id": "sign-hs512-roundtrip", "kind": "encode_decode", "algo": "HS512", "key_ref": "hs512_secret", "deterministic_sig": true },
+    { "id": "sign-rs256-roundtrip", "kind": "encode_decode", "algo": "RS256", "key_ref": "rsa2048", "deterministic_sig": true },
+    { "id": "sign-rs384-roundtrip", "kind": "encode_decode", "algo": "RS384", "key_ref": "rsa2048", "deterministic_sig": true },
+    { "id": "sign-rs512-roundtrip", "kind": "encode_decode", "algo": "RS512", "key_ref": "rsa2048", "deterministic_sig": true },
+    { "id": "sign-rs256-encrypted-passphrase", "kind": "encode_decode", "algo": "RS256", "key_ref": "rsa2048_encrypted", "deterministic_sig": true },
+    { "id": "sign-es256-roundtrip", "kind": "encode_decode_ecdsa", "algo": "ES256", "key_ref": "ec_p256", "expected_sig_bytes": 64 },
+    { "id": "sign-es384-roundtrip", "kind": "encode_decode_ecdsa", "algo": "ES384", "key_ref": "ec_p384", "expected_sig_bytes": 96 },
+    { "id": "sign-es512-roundtrip", "kind": "encode_decode_ecdsa", "algo": "ES512", "key_ref": "ec_p521", "expected_sig_bytes": 132 },
+    { "id": "sign-eddsa-roundtrip", "kind": "encode_decode_eddsa", "algo": "EdDSA", "key_ref": "ed25519", "deterministic_sig": true },
+    { "id": "sign-hs256-custom-claims-and-aud-array", "kind": "encode_decode_custom", "algo": "HS256", "key_ref": "hs256_secret", "extra_claims": { "aud": ["web.example.test", "mobile.example.test"], "role": "editor", "scope": ["read", "write"] } },
+    { "id": "sign-hs256-wrong-secret-fails", "kind": "decode_mismatch", "sign_algo": "HS256", "sign_key_ref": "hs256_secret", "verify_algo": "HS256", "verify_key_ref": "hs256_secret_alt" },
+    { "id": "sign-rs256-wrong-pubkey-fails", "kind": "decode_mismatch", "sign_algo": "RS256", "sign_key_ref": "rsa2048", "verify_algo": "RS256", "verify_key_ref": "rsa2048_alt" },
+    { "id": "sign-es256-wrong-pubkey-fails", "kind": "decode_mismatch", "sign_algo": "ES256", "sign_key_ref": "ec_p256", "verify_algo": "ES256", "verify_key_ref": "ec_p256_alt" },
+    { "id": "sign-eddsa-wrong-pubkey-fails", "kind": "decode_mismatch", "sign_algo": "EdDSA", "sign_key_ref": "ed25519", "verify_algo": "EdDSA", "verify_key_ref": "ed25519_alt" },
+    { "id": "sign-tampered-payload-fails", "kind": "tampered_payload", "algo": "HS256", "key_ref": "hs256_secret" },
+    { "id": "sign-alg-none-rejected", "kind": "alg_none", "verify_algo": "HS256", "verify_key_ref": "hs256_secret" },
+    { "id": "sign-alg-confusion-hs256-with-rsa-pub-rejected", "kind": "alg_confusion_hs_with_rsa_pub", "verify_algo": "RS256", "verify_key_ref": "rsa2048" },
+    { "id": "sign-alg-mismatch-hs384-token-on-hs256-rejected", "kind": "decode_mismatch", "sign_algo": "HS384", "sign_key_ref": "hs384_secret", "verify_algo": "HS256", "verify_key_ref": "hs384_secret" },
+    { "id": "sign-alg-mismatch-es256-token-on-es384-rejected", "kind": "decode_mismatch", "sign_algo": "ES256", "sign_key_ref": "ec_p256", "verify_algo": "ES384", "verify_key_ref": "ec_p384" },
+    { "id": "sign-short-hs256-secret-rejected", "kind": "weak_key", "algo": "HS256", "key_ref": "short_secret_16" },
+    { "id": "sign-short-rsa1024-key-rejected", "kind": "weak_key", "algo": "RS256", "key_ref": "rsa1024_weak" },
+    { "id": "sign-missing-secret-throws", "kind": "secret_missing" },
+    { "id": "sign-unknown-algo-throws", "kind": "unknown_algo", "algo": "NONE" }
+  ]
+}

@@ -1,0 +1,165 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "manager-invalidate-and-reject",
+            "kind": "invalidate",
+            "force_forever": false,
+            "grace_period": 0,
+            "decoded_after_invalidate": false,
+            "exception_class": "TokenBlacklistedException",
+            "stored_value": {
+                "valid_until": 1700000000
+            }
+        },
+        {
+            "id": "manager-invalidate-forever",
+            "kind": "invalidate",
+            "force_forever": true,
+            "grace_period": 30,
+            "decoded_after_invalidate": false,
+            "exception_class": "TokenBlacklistedException",
+            "stored_value": "forever"
+        },
+        {
+            "id": "manager-invalidate-blacklist-disabled-fails",
+            "kind": "invalidate_disabled",
+            "exception_class": "JWTException"
+        },
+        {
+            "id": "manager-show-blacklist-exception-false",
+            "kind": "show_blacklist_exception_false",
+            "decoded_sub": "42"
+        },
+        {
+            "id": "blacklist-grace-before-deadline-valid",
+            "kind": "grace_period",
+            "grace_period": 30,
+            "check_offset_secs": 29,
+            "blacklisted": false,
+            "decode_ok": true,
+            "exception_class": null
+        },
+        {
+            "id": "blacklist-grace-at-exact-deadline-blacklisted",
+            "kind": "grace_period",
+            "grace_period": 30,
+            "check_offset_secs": 30,
+            "blacklisted": true,
+            "decode_ok": false,
+            "exception_class": "TokenBlacklistedException"
+        },
+        {
+            "id": "blacklist-grace-after-deadline-blacklisted",
+            "kind": "grace_period",
+            "grace_period": 30,
+            "check_offset_secs": 31,
+            "blacklisted": true,
+            "decode_ok": false,
+            "exception_class": "TokenBlacklistedException"
+        },
+        {
+            "id": "blacklist-add-idempotent-no-extend",
+            "kind": "grace_idempotent",
+            "first_valid_until": 1700000030,
+            "second_valid_until": 1700000030,
+            "extended": false,
+            "blacklisted_at_original_deadline": true
+        },
+        {
+            "id": "blacklist-add-without-exp-stores-forever",
+            "kind": "no_exp_forever",
+            "stored_value": "forever",
+            "stored_minutes": null,
+            "blacklisted_immediately": true
+        },
+        {
+            "id": "blacklist-ttl-calculation",
+            "kind": "ttl_calculation",
+            "ttl_minutes": 60,
+            "refresh_ttl_minutes": 20160,
+            "stored_minutes": 20161
+        },
+        {
+            "id": "blacklist-remove-and-clear",
+            "kind": "remove_and_clear",
+            "has_before": [
+                true,
+                true
+            ],
+            "removed_p1": true,
+            "has_after_remove": [
+                false,
+                true
+            ],
+            "has_after_clear": [
+                false,
+                false
+            ]
+        },
+        {
+            "id": "manager-refresh-preserves-iat-and-persistent-claims",
+            "kind": "refresh",
+            "refresh_iat": false,
+            "reset_claims": true,
+            "orig_iat": 1700000000,
+            "refresh_time": 1700007200,
+            "new_sub": "42",
+            "new_iat": 1700000000,
+            "new_nbf": 1700007200,
+            "new_exp": 1700010800,
+            "new_jti_differs": true,
+            "persisted_tenant": "acme",
+            "dropped_ephemeral": true,
+            "extra_role": "refreshed",
+            "old_token_blacklisted": true,
+            "old_token_decode_exception": "TokenExpiredException"
+        },
+        {
+            "id": "manager-refresh-without-reset-keeps-claims",
+            "kind": "refresh",
+            "refresh_iat": false,
+            "reset_claims": false,
+            "orig_iat": 1700000000,
+            "refresh_time": 1700007200,
+            "new_sub": "42",
+            "new_iat": 1700000000,
+            "new_nbf": 1700007200,
+            "new_exp": 1700010800,
+            "new_jti_differs": true,
+            "persisted_tenant": "acme",
+            "dropped_ephemeral": false,
+            "extra_role": "refreshed",
+            "old_token_blacklisted": true,
+            "old_token_decode_exception": "TokenExpiredException"
+        },
+        {
+            "id": "manager-refresh-with-refresh-iat-true",
+            "kind": "refresh",
+            "refresh_iat": true,
+            "reset_claims": true,
+            "orig_iat": 1700000000,
+            "refresh_time": 1700007200,
+            "new_sub": "42",
+            "new_iat": 1700007200,
+            "new_nbf": 1700007200,
+            "new_exp": 1700010800,
+            "new_jti_differs": true,
+            "persisted_tenant": "acme",
+            "dropped_ephemeral": true,
+            "extra_role": null,
+            "old_token_blacklisted": true,
+            "old_token_decode_exception": "TokenExpiredException"
+        },
+        {
+            "id": "manager-refresh-already-blacklisted-fails",
+            "kind": "refresh_blacklisted",
+            "exception_class": "TokenBlacklistedException"
+        },
+        {
+            "id": "manager-refresh-past-refresh-ttl-fails",
+            "kind": "refresh_expired_window",
+            "exception_class": "TokenExpiredException"
+        }
+    ]
+}

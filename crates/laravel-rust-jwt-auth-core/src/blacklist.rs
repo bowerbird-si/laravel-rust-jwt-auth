@@ -1,0 +1,138 @@
+use std::sync::Arc;
+
+use crate::{
+    BlacklistEntry, BlacklistStorage, Clock, CoreConfig, Error, Payload,
+    validator::{minutes_to_seconds, timestamp},
+};
+
+/// Revokes tokens by claim value, corresponding to PHP `Blacklist`.
+pub struct Blacklist {
+    storage: Arc<dyn BlacklistStorage>,
+    clock: Arc<dyn Clock>,
+    key: String,
+    grace_period: u64,
+    refresh_ttl: Option<u64>,
+    leeway: i64,
+}
+
+impl Blacklist {
+    /// Constructs a PHP-style blacklist with the configured grace and refresh windows.
+    pub fn new(storage: Arc<dyn BlacklistStorage>, clock: Arc<dyn Clock>, config: &CoreConfig) -> Self {
+        Self {
+            storage,
+            clock,
+            key: "jti".into(),
+            grace_period: config.blacklist_grace_period,
+            refresh_ttl: config.refresh_ttl,
+            leeway: config.leeway,
+        }
+    }
+
+    /// Selects the lookup claim, like PHP `Blacklist::setKey`.
+    pub fn with_key(mut self, claim: impl Into<String>) -> Self {
+        self.key = claim.into();
+        self
+    }
+
+    /// Revokes a token, like PHP `Blacklist::add`. An existing record keeps its deadline.
+    pub fn add(&self, payload: &Payload) -> Result<bool, Error> {
+        if !payload.has_key("exp") {
+            return self.add_forever(payload);
+        }
+        let key = self.key(payload)?;
+        if self.storage.get(key)?.is_none() {
+            let (entry, ttl) = self.record(payload)?;
+            self.storage.add_if_absent(key, entry, ttl)?;
+        }
+        Ok(true)
+    }
+
+    /// Immediately and permanently revokes a token, like PHP `Blacklist::addForever`.
+    pub fn add_forever(&self, payload: &Payload) -> Result<bool, Error> {
+        self.storage
+            .put_forever(self.key(payload)?, BlacklistEntry::Forever)?;
+        Ok(true)
+    }
+
+    /// Checks the grace deadline, like PHP `Blacklist::has`.
+    pub fn has(&self, payload: &Payload) -> Result<bool, Error> {
+        let entry = self.storage.get(self.key(payload)?)?;
+        Ok(entry.is_some_and(|entry| self.is_revoked(entry)))
+    }
+
+    /// Removes a single revocation, like PHP `Blacklist::remove`.
+    pub fn remove(&self, payload: &Payload) -> Result<bool, Error> {
+        self.storage.destroy(self.key(payload)?)
+    }
+
+    /// Clears this blacklist, like PHP `Blacklist::clear`.
+    pub fn clear(&self) -> Result<(), Error> {
+        self.storage.flush()
+    }
+
+    pub(crate) fn revoke_for_refresh(&self, payload: &Payload, force_forever: bool) -> Result<(), Error> {
+        let key = self.key(payload)?;
+        let (entry, ttl) = if force_forever {
+            (BlacklistEntry::Forever, None)
+        } else {
+            self.record(payload)?
+        };
+        if self.storage.add_if_absent(key, entry, ttl)? {
+            return Ok(());
+        }
+
+        // An existing active grace period permits refresh until its original deadline.
+        match self.storage.get(key)? {
+            Some(existing) if !self.is_revoked(existing) => {
+                if entry == BlacklistEntry::Forever {
+                    self.storage.put_forever(key, BlacklistEntry::Forever)?;
+                }
+                Ok(())
+            }
+            _ => Err(Error::TokenBlacklisted),
+        }
+    }
+
+    fn key<'a>(&self, payload: &'a Payload) -> Result<&'a str, Error> {
+        payload
+            .get(&self.key)
+            .and_then(serde_json::Value::as_str)
+            .filter(|value| !value.is_empty())
+            .ok_or(Error::TokenInvalid)
+    }
+
+    fn is_revoked(&self, entry: BlacklistEntry) -> bool {
+        match entry {
+            BlacklistEntry::Forever => true,
+            BlacklistEntry::GraceUntil(deadline) => deadline <= self.clock.now_unix(),
+        }
+    }
+
+    fn record(&self, payload: &Payload) -> Result<(BlacklistEntry, Option<u64>), Error> {
+        let Some(exp) = timestamp(payload, "exp")? else {
+            return Ok((BlacklistEntry::Forever, None));
+        };
+        let now = self.clock.now_unix();
+        let grace_period = i64::try_from(self.grace_period).map_err(|_| Error::InvalidConfig)?;
+        let grace_until = now.checked_add(grace_period).ok_or(Error::InvalidConfig)?;
+        let entry = BlacklistEntry::GraceUntil(grace_until);
+        let Some(refresh_ttl) = self.refresh_ttl else {
+            return Ok((entry, None));
+        };
+        let iat = timestamp(payload, "iat")?.ok_or(Error::TokenInvalid)?;
+        let refresh_until = iat
+            .checked_add(minutes_to_seconds(refresh_ttl)?)
+            .ok_or(Error::TokenInvalid)?;
+        let retention = exp
+            .max(refresh_until)
+            .checked_add(self.leeway)
+            .and_then(|end| end.checked_add(60))
+            .and_then(|end| end.checked_sub(now))
+            .ok_or(Error::TokenInvalid)?;
+        // PHP rounds the remaining cache lifetime to the nearest minute. Keep the
+        // entry beyond the grace period even if it exceeds the token's lifetime.
+        let rounded = (retention.max(60) as u64 + 30) / 60 * 60;
+        let ttl = rounded.max(self.grace_period.checked_add(1).ok_or(Error::InvalidConfig)?);
+        Ok((entry, Some(ttl)))
+    }
+}

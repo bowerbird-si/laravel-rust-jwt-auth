@@ -1,0 +1,28 @@
+{
+    "format_version": 1,
+    "generator": "conformance/php/generate.php",
+    "php_minor": "8.5",
+    "packages": {
+        "illuminate/auth": "v13.46.0",
+        "illuminate/cache": "v13.46.0",
+        "illuminate/config": "v13.46.0",
+        "illuminate/container": "v13.46.0",
+        "illuminate/events": "v13.46.0",
+        "illuminate/http": "v13.46.0",
+        "illuminate/routing": "v13.46.0",
+        "illuminate/support": "v13.46.0",
+        "lcobucci/jwt": "5.7.0",
+        "nesbot/carbon": "3.15.2",
+        "php-open-source-saver/jwt-auth": "v2.10.0",
+        "symfony/http-foundation": "v8.2.1"
+    },
+    "files": {
+        "config-defaults.json": 16,
+        "signing.json": 25,
+        "claims-and-validation.json": 29,
+        "manager-and-blacklist.json": 16,
+        "http-parsers.json": 15,
+        "guard-and-middleware.json": 11
+    },
+    "total_cases": 112
+}

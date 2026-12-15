@@ -1,0 +1,83 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "parser-auth-header-standard-bearer",
+            "kind": "auth_headers",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-auth-header-lowercase-prefix",
+            "kind": "auth_headers",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-auth-header-comma-separated",
+            "kind": "auth_headers",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-auth-header-custom-name-and-prefix",
+            "kind": "auth_headers",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-auth-header-alt-server-var",
+            "kind": "auth_headers",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-auth-header-missing-prefix",
+            "kind": "auth_headers",
+            "parsed": null
+        },
+        {
+            "id": "parser-query-string-default",
+            "kind": "query_string",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-query-string-custom-key",
+            "kind": "query_string",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-input-source-post-body",
+            "kind": "input_source",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-route-params-default",
+            "kind": "route_params",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-cookies-default-plain",
+            "kind": "cookies",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-cookies-custom-key",
+            "kind": "cookies",
+            "parsed": "aaa.bbb.ccc"
+        },
+        {
+            "id": "parser-chain-priority-order",
+            "kind": "chain",
+            "has_token": true,
+            "parsed": "from.header.tok"
+        },
+        {
+            "id": "parser-chain-fallback-to-cookie",
+            "kind": "chain",
+            "has_token": true,
+            "parsed": "from.cookie.tok"
+        },
+        {
+            "id": "parser-chain-empty-returns-null",
+            "kind": "chain",
+            "has_token": false,
+            "parsed": null
+        }
+    ]
+}

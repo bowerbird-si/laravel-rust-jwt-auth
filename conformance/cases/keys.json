@@ -1,0 +1,56 @@
+{
+    "schema": 1,
+    "note": "Generated synthetic test-only key material for PHP/Rust/Go conformance fixtures. Never use in production.",
+    "hmac": {
+        "hs256_secret": "synthetic-hs256-test-secret-0123",
+        "hs256_secret_alt": "synthetic-hs256-alt--secret-9876",
+        "hs384_secret": "synthetic-hs384-test-secret-0123456789abcdef0123",
+        "hs512_secret": "synthetic-hs512-test-secret-0123456789abcdef0123456789abcdef0123",
+        "short_secret_16": "too-short-secret"
+    },
+    "rsa2048": {
+        "private_pem": "-----BEGIN PRIVATE KEY-----\nMIIEvAIBADANBgkqhkiG9w0BAQEFAASCBKYwggSiAgEAAoIBAQCbmg02c7jVhkq9\n8F5WyFCpQwGkFzauRQmx5DS6auxMN+iGmtalxZQcOcDl7oWFUorWV0RW7nZ5pSqw\no4EVinAJf82RIDl+nN4L+naCAtDDotKcgouy+OQJikpujbqHauVTTUzfsE4uv5Nu\nfJxmdnTi+zC3V+w8jgAPlasqpSbrGSldx2UOitLib2D79MOsGkugqsGtLTkUrqVu\nkhrvBYFhEoSL+RxezXnI+BO3UvrHtluDF+l2e3m0zyhE5jz1aIb6cwo/TBcFfP+O\n22MjYJKOGxquodjzEO44dq6j0GU6Ncq+8U0jMQLYM5JDVBH9JWNbk/CpdHq0ZUaF\nk5fnPeAXAgMBAAECggEADQTTUi5V1Ve1F+CX+WmChjGbCOBVrOMN2ppzZvLcmSFH\nDUFrRYIbJaQXZaWSpQMGUW9fwmjqn2btrssfWRlfd7aqZm1sd2bR6pf8I7NEmvnG\nkV3C09NLO8PG/SpSjv38o1RLuEjctxXu/0bhzG42KBTy5dmEudRPtlNuzNSgmvmQ\ndNpujuY2DzcjE7clp71g0miUSswfF1qZo05pxm+Wt3fLQODfyspLIfpab1LIByHf\nwgIwaaSve6lzT68btyo47C1wEpfGvGyXbQiVpzIou6h1EWTtcX/DExl6/JFmaShw\nv979fQ/i60swKAErlafrUFp8r5q8COk9uw5TQLxQoQKBgQDYuYkISh2HtqwgjCQ6\nBXSBxTrP97xkS0vqDHc5/mhlxAyZCL1acO4c5KO0fBmel0rDz6ty89Ve8rhBSZaY\nOo4ScBVua7/ZR081BAN96oSfU6qO6mUMPvMvdzAD9Z+eeS/MfNqDw071ID2P+LHB\n8K70CazuNAOmTO9ogKyJuzpLCQKBgQC3zNnTggCPy9/HgkrLIHu+ebvi/Br+pIR0\ntB2xD8yU01fGcWSfvSiSUfl4BYogrtJq+vNWXc7rJwOfL7yLoXVjtutWqoBiBltt\nR4UyRAqr5jEkcJMhn2yeiCrmSCVexY8Z+cR97Q/2maP9eUpHwxgNBAG6bp7RTufg\nvob1kKj6HwKBgFRABCJh1Yr9m3pnoGmh10Hfb1aLgwQmNVO+FtdHrEPra85OFHZF\nMnuu8mjmWXtKazkl0Qu1+HuZtcFDnzR8huBqDBrJ7mHEE+mTLtxTP81EVCiMvE1/\nZ0BLgDH52Vxc1hUTcEsKsPYf227NiiTPsOOTo1NSixyqCePBKdG9JBMpAoGABMmO\nJucs8pHh20V2g0HuVzC+hxP/8//+/zctys3Zi0rR73ZGo65+nwkJkWm7hkxnaKfu\nrKI24IMcognRRGXJM/awvIomW+dEfF0vh/ajvIR7ZTKVcnu/jYWIcIUSjBxjNM7/\nojQJhWfNEK4XFDVtq/EdxmhZNKR0f7MWutCwxgsCgYB4kt2lQzZehRoE7PmSBvzi\noI9Z3GUAmbMmUL0D4bEpENPuVeE7C/OGwMd88JLYhovbPtT0Z8BrLENht4OKPgRS\nARLQWw2pFusxtCOPz6KauML/CqPz0JJjUINujYVXVIJSi0w3/pGBeaNP9xEVt7EF\nJLHGI4Y+BqP4bY/dnNKcUQ==\n-----END PRIVATE KEY-----\n",
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAm5oNNnO41YZKvfBeVshQ\nqUMBpBc2rkUJseQ0umrsTDfohprWpcWUHDnA5e6FhVKK1ldEVu52eaUqsKOBFYpw\nCX/NkSA5fpzeC/p2ggLQw6LSnIKLsvjkCYpKbo26h2rlU01M37BOLr+TbnycZnZ0\n4vswt1fsPI4AD5WrKqUm6xkpXcdlDorS4m9g+/TDrBpLoKrBrS05FK6lbpIa7wWB\nYRKEi/kcXs15yPgTt1L6x7Zbgxfpdnt5tM8oROY89WiG+nMKP0wXBXz/jttjI2CS\njhsarqHY8xDuOHauo9BlOjXKvvFNIzEC2DOSQ1QR/SVjW5PwqXR6tGVGhZOX5z3g\nFwIDAQAB\n-----END PUBLIC KEY-----\n"
+    },
+    "rsa2048_alt": {
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAy6iRCbUVTsJbv+yvLQws\nIUVZk5Yym13McNPeT540YvpL+bPbUjMLgABtiy2us2o3WrRWH+Vhvq82TCOy2EOK\nBxoeRsxhsLX1rZvbvAcCG39dNgnDzaORFfkwRQvEKr9/dExOyuBUoHwP4Jei6MK6\nsU7ktndRsUzDWpVdoy+FucIo+r0TeAuVdln6d5HliXOP9eE5TI9XML2DsUQmtaGC\nR1p3RS5G5P2JIWgsmg4KAP17lIAh6mWVrQxgo8hvRcMZaprscBQtCyEAEOv6ZAJa\nHMIb4HgWnCO2s9FB3ThTd34QDIzDr2wHGVzvQtMiKI3CkaTeweX+tCdt5hU0Bs20\npQIDAQAB\n-----END PUBLIC KEY-----\n"
+    },
+    "rsa2048_encrypted": {
+        "private_pem": "-----BEGIN ENCRYPTED PRIVATE KEY-----\nMIIFJDBWBgkqhkiG9w0BBQ0wSTAxBgkqhkiG9w0BBQwwJAQQ5GNtQi6NnZxUinPg\nebinVQICCAAwDAYIKoZIhvcNAgkFADAUBggqhkiG9w0DBwQIHP2RVxFxwCcEggTI\nYyJyU9cc00+BDdghauclvhxYVRga/lHO08pq/1c6NPYZ7Si65XYskOmjtFkCZ2MH\n7fKQwA0fwaRent0J4TCsJV5zm0VyaeF179YExpPC5+Mw2Po3FVGFRcRxY+srlumv\n1/S8XdgsbdyawC5ZOvNIqivmTffIeTf6OEJdQJ5NNqDR7mCp/ERRc5cNy16AzeKw\n1hX03MIpTnIO2CaoyNvlA5JnyH/2YfK8SEg55thZmJUpj63x+Jv9+dA0qNKvm1Fd\n6/Wte8L9fvASACM0u12aqxpg4IQbkg5ZyKp3BgeeysnLfI/Nsg8hYpE8OZhcV6gh\n7Cj2lGb47EnYb3cPSsBZBqM54cZzGInun6Tswj/EzscMHZL4QLaKjuoS+rE5apTy\nNdA7ja2gUSZFnAWoWI/JRLeCv0sFfLAU8ldIVKiQovFZR5HmyVkX+OqyI5SVJQeG\nMAYwxmJdK9WQwvlbQH+Zp8ZAes4TAjZA/ZrFd0gOZQxNZStiMnVKnAUCJfSobb8d\nMhlzBRAG1P1ezmDLxzAqPKP/9/qljNj3IxK1/TU2+nlLBJ2zbJRoBQUYR/tbdd3K\nsIhjBwTqx++uJbBSaZ6wJLc2nMC7cAYGRBaBMhr5PIr09gmrQIuY0gFK5vSrCD5D\nMde+Ix8xY17oazZmesAP3c/CFxv14OAiIsXQZ8YusTTiEueyNX9QJKQuUQ/tU/Bq\nS//gCiF7+w/A5m8H29Q52FhMmkFnMYeScPGKvh1UDWB6W7b2ioNyohTO5r/tg3hD\nHvdr+aOL3UkBzDsuOECaPXWaPLHQMtiALClGZfbgbCyzdMWShe8tewkitFqZQh6Z\nyCrA5ILWqML5COeNp8mGnYv4YmqABQe64TlQzhB/BSrUaw1Aja5NX6WCB7g2jl2w\nRa3ZFPNtS12yVdjcYPbHRFbu+osOsi/d2lAeSQ33XEljUAqkI3gaOPyOhGYcRQyT\n4ag6C+Crj61YjGpo0t9AFaaf3zP+rwMWWH5u/gHAsMKWs3T/elu4td1OCRVIzWTS\nUEqQnGAJ0xU5anuK/3gI4Tk1sNnje5G5hRZ61XR0CY4kRtUR3kVvj/Be6AMEN2yD\nyfrFirERCGpX71RjL/KSeeGsrSfexeSVuY4Ilkj0DXLIYySE8mVQBgpP3TrcLXJt\nvZmsfbUsaSElwvHrNuGoafwDr/C/N7at91Wn/jV3LS9tPUhgtEAC3YQm1IfHWGi3\nwanJ1hTz2QRHFTWFyVNS29SeXl55g2PGMRcYhFYg23xXVeLAcYGhS7cTetW7dbVG\npUn/kUc0q9R1RMdRb2jOUITDSKgUhhJrn9QLNF7c6Ip36BIdsa2H/KJM9f7Vx4Dy\nKR5uXcHzcD+lHrIQHbOnpakPK1ZrWi23irIrliIEnubqcIZOqSv1p2lIaN/cyTLI\nxrW/y/XtVAW0kbuK/AaAploNPAQHDDzQpG5z1OQLDFNvhfgkqtUg0wM4vM9yr1HP\noxWhbBUVCnZBVN2kRHGvICClUC1YdLyu7xCDKyWgDjWkPShwiAJRP0u5OKArQOYD\npA794mGMKiXXPMOHZ0TVHduIm/hu2lnpiaM8TXiTAYCUnnQK2DK8Bx4NYpp2g5Po\n++MJVAhV1mXNgyQmv5wDqLxYrgG8dN+x\n-----END ENCRYPTED PRIVATE KEY-----\n",
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAptZ0m4v5Ssy08dT0H8ey\nX19Gv8kyMZV1ICc04+/mZrBkBnuZqA08KR8FY5uRfxxTl74DPm2xQEyLRpIfHYZW\ngRaai388RBOCQU6ZbsZ07a3LUetVswB8699DUdcR0aCKt5/3DygrNyQM0uGTlaPQ\nLHHW+had0/CRAAg+uUwROZPsbTUO4Sz60q9Kr+kA+gpc6p2iDYbb7GM5eFxCXgz3\ngDtBJsbBbjFt16dL8BrZJfp7r/TsiymqloS8Tp0k3R3PpsgK5217IrkzubTa4yEB\nmzp1f+thP+kCjGKmptM9E3opOc0LgQ9lyBaL9Dz/T8lP/C3Ec+Tx8XWzgusZyDVq\nQQIDAQAB\n-----END PUBLIC KEY-----\n",
+        "passphrase": "synthetic-test-passphrase-do-not-use"
+    },
+    "rsa1024_weak": {
+        "private_pem": "-----BEGIN PRIVATE KEY-----\nMIICdgIBADANBgkqhkiG9w0BAQEFAASCAmAwggJcAgEAAoGBAOXEUqj3VFmU9LEI\no6uXpw/59Bm1pD0/tl3F9T0tvtipOU9ohy/xg3crK+m5MQ9Fl9kW0AEgaxxcRe9U\nlY0cSs5DQMIpZz1AFlAQx5c5O07EG8iWsolV5tJGkiuZk0fHSEew88GHJlRbiObb\nCAFkDDxsdPjPUWqPrLRdVTR5/GF/AgMBAAECgYAJ4EtxSdhNVXLDHUzztjwPGr5c\nUItzuoZbN4QYEhxO8c8t059j9yygdbGYhUZPkr05LprYQY15FZpH9EnNW/b3G9uS\n+DTb6q8HG1T5S9cDCR/zYHZAI7gubGiW8ktAQrk8/hC1F5nzU06Msid2YHv5tK1I\nYCG8srB6tTgcynVdcQJBAP4hwTahBFE+NUUIpGsGapUoSl7ganmK/AFzIwYdOK0J\nof81uEzJf3FCKEMSimQ1pcI43NAS71ksfnuO2qAal2kCQQDndLdbqWc7GEhiI8O/\njCT3VfU6q/0OrOLZKIsV8TzQ3J3xM53IlLpDzSasqhRnIhcDv+BA2M48TQK+5Pm+\nDzynAkBokM8FgV9bZnNYwmOUvgEg+oEPZNuqwytKFWv12hQ17t6/OgVpYweTPJuA\nbaKP9RsNPYRuATyGvq4UfQUsF4TxAkEArZQlknNn/LSITDlgKv2yF196iqbDIEdd\n1NgH/sus/UIGnQZFtVB8pC5ta54dsP6q3d//EQLHIAftIDZeaT/KDwJAWdIVeqeL\noIG7m4jXLlKfqquY5VrOMgVkrNFmZjqTPXNsJwgQC3ZEAk132EkPse6rITaY8ahF\ngfSSB+6GWSEHIA==\n-----END PRIVATE KEY-----\n",
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQDlxFKo91RZlPSxCKOrl6cP+fQZ\ntaQ9P7ZdxfU9Lb7YqTlPaIcv8YN3KyvpuTEPRZfZFtABIGscXEXvVJWNHErOQ0DC\nKWc9QBZQEMeXOTtOxBvIlrKJVebSRpIrmZNHx0hHsPPBhyZUW4jm2wgBZAw8bHT4\nz1Fqj6y0XVU0efxhfwIDAQAB\n-----END PUBLIC KEY-----\n"
+    },
+    "ec_p256": {
+        "private_pem": "-----BEGIN PRIVATE KEY-----\nMIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgzipEdgmebye704EJ\nc3Z7w68oE7D28JZoNdD803KjfGChRANCAASmfsiZgBOA/CQINA6rW26tkYnSr+tL\njB0WjXbWi7KgK94HHzNG4Fo+ocsKdj6kC5dtN4uZDQBrN1rcY7m7HEkt\n-----END PRIVATE KEY-----\n",
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEpn7ImYATgPwkCDQOq1turZGJ0q/r\nS4wdFo121ouyoCveBx8zRuBaPqHLCnY+pAuXbTeLmQ0Aazda3GO5uxxJLQ==\n-----END PUBLIC KEY-----\n"
+    },
+    "ec_p256_alt": {
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEZkFBPL6uQYkassTWfauIGFyCBreA\nQUxyHKcet1fIy1M0ixk56CUir8VptNS+hw954azHIEdxkZLklfnmLhI4Zw==\n-----END PUBLIC KEY-----\n"
+    },
+    "ec_p384": {
+        "private_pem": "-----BEGIN PRIVATE KEY-----\nMIG2AgEAMBAGByqGSM49AgEGBSuBBAAiBIGeMIGbAgEBBDDjFkrps3X79ZYKJ8rx\n3xZm9Eb1bGE9p1Hn0yqb+tnGnM5UAJwrovY5MZ8dDA9m+8WhZANiAAQk6sCGs7II\niooG2amEjqv/fabRav7L6fzX23lN5XZgCkdZv5/RmGFxhljXDE08832BcmRldu7+\n2O1u6toG0Yed3lXmCG7s5vAQOS3hP00yJ1s9oXSnUlmUouQuCyZX5Xo=\n-----END PRIVATE KEY-----\n",
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMHYwEAYHKoZIzj0CAQYFK4EEACIDYgAEJOrAhrOyCIqKBtmphI6r/32m0Wr+y+n8\n19t5TeV2YApHWb+f0ZhhcYZY1wxNPPN9gXJkZXbu/tjtburaBtGHnd5V5ghu7Obw\nEDkt4T9NMidbPaF0p1JZlKLkLgsmV+V6\n-----END PUBLIC KEY-----\n"
+    },
+    "ec_p521": {
+        "private_pem": "-----BEGIN PRIVATE KEY-----\nMIHuAgEAMBAGByqGSM49AgEGBSuBBAAjBIHWMIHTAgEBBEIABiCd4jHZXv/xz3UX\nPAkF3WHyhlWFwdJZvRPd96jC+t6NQZbs5ycm6LQGU7EmvDNuZgGbbwcE/me4vGk3\nyWgn6COhgYkDgYYABAGzJidL+ibvaOxdNYbXoN/fsuD+Kp4jIo68YdbFuqfFvmvq\nQCYKJBGELzQ2ei6v0a8Q0FCKvrSqpRvgWfQ3k7bm1wHEytMsp5J2jH6hOTLtFr/a\nj6uGdiS2xobIB5NebEUr+tqpoNi+s8b+yqRsfHLIzMrPobuYlmvoN5ViKWjKb8Fv\nBg==\n-----END PRIVATE KEY-----\n",
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMIGbMBAGByqGSM49AgEGBSuBBAAjA4GGAAQBsyYnS/om72jsXTWG16Df37Lg/iqe\nIyKOvGHWxbqnxb5r6kAmCiQRhC80Nnour9GvENBQir60qqUb4Fn0N5O25tcBxMrT\nLKeSdox+oTky7Ra/2o+rhnYktsaGyAeTXmxFK/raqaDYvrPG/sqkbHxyyMzKz6G7\nmJZr6DeVYiloym/BbwY=\n-----END PUBLIC KEY-----\n"
+    },
+    "ed25519": {
+        "seed_base64": "JBirsFPCmh4Dvhzs7ORMJRcyF567UfhzEA/Eppr4EU0=",
+        "sodium_secret_base64": "JBirsFPCmh4Dvhzs7ORMJRcyF567UfhzEA/Eppr4EU1RIYLHKAA350voqX4IVvHx0RdDg9aUyk2S3XoVUbOVtw==",
+        "raw_public_base64": "USGCxygAN+dL6Kl+CFbx8dEXQ4PWlMpNkt16FVGzlbc=",
+        "private_pem": "-----BEGIN PRIVATE KEY-----\nMC4CAQAwBQYDK2VwBCIEICQYq7BTwpoeA74c7OzkTCUXMheeu1H4cxAPxKaa+BFN\n-----END PRIVATE KEY-----\n",
+        "public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAUSGCxygAN+dL6Kl+CFbx8dEXQ4PWlMpNkt16FVGzlbc=\n-----END PUBLIC KEY-----\n",
+        "alt_public_base64": "5DZIkyTpNx/TxCXPUGJb1Z5HTc9RsanHqJKj5PWxkNk=",
+        "alt_public_pem": "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEA5DZIkyTpNx/TxCXPUGJb1Z5HTc9RsanHqJKj5PWxkNk=\n-----END PUBLIC KEY-----\n"
+    },
+    "reference_ecdsa_tokens": {
+        "ES256": "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzI1NiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.DU4iU9RiPnK7v6221u14GllaOGo8GlocPRAaUGN1yW4R4MKzFw684U6dRCa8MOQnFre_2-NzL27_mCO7FR8Giw",
+        "ES384": "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzM4NCJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.xwmjDsEv8mlKnwK5vyiCPVl9b7-jR_jVc7vf-io6yc1Vk3DZyCxR42Lb2aUwzKRLGqDAXxdwhkc9onsB8Qa7CjYz4LTtZJAOVjaoF1NIvxxRPoF3_YBtbIGem8HAZt3F",
+        "ES512": "eyJ0eXAiOiJKV1QiLCJhbGciOiJFUzUxMiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.Aa-wPS0fY2rPCOL4uCCADmnqfH5oawSU9P2AUf_EVCLjTgno6-6kxSNTcYsLp-UNCYA0VFqZy-nNMPyau2jsXjQiAby9nuTKAQ76j8GnQ5yvkSlxhsHYPwLUPbAZMXjrJ-lUcP38ZVknzygO0Q7hfZU4X1C2cSBRz_To1KoHs9QKmc3R"
+    }
+}

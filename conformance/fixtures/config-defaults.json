@@ -1,0 +1,100 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "config-default-secret",
+            "key": "secret",
+            "default": null
+        },
+        {
+            "id": "config-default-keys",
+            "key": "keys",
+            "default": {
+                "public": null,
+                "private": null,
+                "passphrase": null
+            }
+        },
+        {
+            "id": "config-default-ttl",
+            "key": "ttl",
+            "default": 60
+        },
+        {
+            "id": "config-default-refresh-iat",
+            "key": "refresh_iat",
+            "default": false
+        },
+        {
+            "id": "config-default-refresh-ttl",
+            "key": "refresh_ttl",
+            "default": 20160
+        },
+        {
+            "id": "config-default-algo",
+            "key": "algo",
+            "default": "HS256"
+        },
+        {
+            "id": "config-default-required-claims",
+            "key": "required_claims",
+            "default": [
+                "iss",
+                "iat",
+                "exp",
+                "nbf",
+                "sub",
+                "jti"
+            ]
+        },
+        {
+            "id": "config-default-persistent-claims",
+            "key": "persistent_claims",
+            "default": []
+        },
+        {
+            "id": "config-default-lock-subject",
+            "key": "lock_subject",
+            "default": true
+        },
+        {
+            "id": "config-default-leeway",
+            "key": "leeway",
+            "default": 0
+        },
+        {
+            "id": "config-default-blacklist-enabled",
+            "key": "blacklist_enabled",
+            "default": true
+        },
+        {
+            "id": "config-default-blacklist-grace-period",
+            "key": "blacklist_grace_period",
+            "default": 0
+        },
+        {
+            "id": "config-default-show-blacklist-exception",
+            "key": "show_black_list_exception",
+            "default": true
+        },
+        {
+            "id": "config-default-decrypt-cookies",
+            "key": "decrypt_cookies",
+            "default": false
+        },
+        {
+            "id": "config-default-cookie-key-name",
+            "key": "cookie_key_name",
+            "default": "token"
+        },
+        {
+            "id": "config-default-providers",
+            "key": "providers",
+            "default": {
+                "jwt": "PHPOpenSourceSaver\\JWTAuth\\Providers\\JWT\\Lcobucci",
+                "auth": "PHPOpenSourceSaver\\JWTAuth\\Providers\\Auth\\Illuminate",
+                "storage": "PHPOpenSourceSaver\\JWTAuth\\Providers\\Storage\\Illuminate"
+            }
+        }
+    ]
+}

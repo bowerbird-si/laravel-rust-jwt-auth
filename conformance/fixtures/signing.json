@@ -1,0 +1,371 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "sign-hs256-roundtrip",
+            "kind": "encode_decode",
+            "algo": "HS256",
+            "key_ref": "hs256_secret",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.fWQ0ReIlhU5P6fhdXZ3ooJrn4dkjH-c1IUY8Sz5V8bk",
+            "header": {
+                "typ": "JWT",
+                "alg": "HS256"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 32
+        },
+        {
+            "id": "sign-hs384-roundtrip",
+            "kind": "encode_decode",
+            "algo": "HS384",
+            "key_ref": "hs384_secret",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzM4NCJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.eH3JTGU0R8xLqn_g6lwrQV2nLactTezgYCgm8KyrKvb-lv8Oy7AUMXZS91mIf9b7",
+            "header": {
+                "typ": "JWT",
+                "alg": "HS384"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 48
+        },
+        {
+            "id": "sign-hs512-roundtrip",
+            "kind": "encode_decode",
+            "algo": "HS512",
+            "key_ref": "hs512_secret",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzUxMiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.5TiOd1IQcrO1Xu8lOSGOVM-nOvAZQnDcWd4x0KvEnAweNAxW0skpS2YJJeMFESW7csJ4OjysdEHMbxmigwtkNA",
+            "header": {
+                "typ": "JWT",
+                "alg": "HS512"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 64
+        },
+        {
+            "id": "sign-rs256-roundtrip",
+            "kind": "encode_decode",
+            "algo": "RS256",
+            "key_ref": "rsa2048",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.RXKab1rp6lxCMnYu6Gcr6LpFY6srxDFMN08hQszGgE389V7tz_ilcBTKJm4CJFCqBMk0UlPHOf65VsHtPi0YbiDiNBEGEjrwvxQOTRIol2OTxVF3IP_6nAmA5LS98KPXbion89DemS3ObES2St7Fb5EaKq4locEybBEU54X5eOYrzX48JwAGCOYq3cVkIF13_9SygSK3pQz0pu4qwTexZXs_qurQv8An2Y1GKh3VJfb_EjPL9DGpBYBoliC3CA9qYkggRLhUzgomq7fEFDnNmJudSVvF1f6eF4Vp598ppuxcOcuJMOK821IdEiFQ7AgL9G5xJmpLlk0pidSPGFv1BA",
+            "header": {
+                "typ": "JWT",
+                "alg": "RS256"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 256
+        },
+        {
+            "id": "sign-rs384-roundtrip",
+            "kind": "encode_decode",
+            "algo": "RS384",
+            "key_ref": "rsa2048",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzM4NCJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.auXPUvPKFHrLLD0mLxWzsch9zQNtDH5TLIH5of7osJd593-GTJFaRX64pPOld21sPBoHGyn1IP4_vb2xK-5hkE9Oj7TSmoY1L0NYosAEHE9-LI-xWjVCsXcHdWzreMvEzJh0jstgbj53Szd3ZjhlYpsUO8KJFam3R1_C-Vywyi-tXRmjx6TAWHOfm0wPMkZLa00XLwzXOdRvYatmAWeVmF1i-2ZlMLMxxLqL0w5zW7YMca9Wx15Htdl4SXRORh02vRmA62wyER6KYpYD7kvIxiYwytarKqDzs0eDJWhfP6Zxp4dzCpxJEMw6XwZqQ7ZK7ZDg8S4FGaKLiBAeWaX95A",
+            "header": {
+                "typ": "JWT",
+                "alg": "RS384"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 256
+        },
+        {
+            "id": "sign-rs512-roundtrip",
+            "kind": "encode_decode",
+            "algo": "RS512",
+            "key_ref": "rsa2048",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzUxMiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.fTLwikSQh-J42nTwx9L10Tn2YrA_XeyxXn45ak-70MzQkzk3wucbK26OyvSkIW_DqX2v7w55ytDUos0hcDAHPrsDj17EihGkWOiQLOm18YO_LHsSaxrsqaEnrg1KRHz4PiMGP9rRO3p5dvz-G4HcV8mkyUBaq2PbdbBYYucympWqGqFc4M4i8OrybJexs0m9nm3ZKkYRoxJLOSvd1rGEnnkiWzt_rNHDySI4JD8A7EgMCEFp4SqHqH_LItXYVtWMg9CI-jR7ervkaSHzhuUCumdZaMSsJQgDUgo70vVdaT9flYoNflDxf6naZ1uVsUAYQ_8w6XQk4Fw0C6HPZaWbVg",
+            "header": {
+                "typ": "JWT",
+                "alg": "RS512"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 256
+        },
+        {
+            "id": "sign-rs256-encrypted-passphrase",
+            "kind": "encode_decode",
+            "algo": "RS256",
+            "key_ref": "rsa2048_encrypted",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJSUzI1NiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.jC3sfd7cMsTuKC0CaDoK-S6uuVqihZRNwgWr1ezwiXcTfw2HGe_i5Dezla8021jLS2JwMey7rkhI8-N9SVk-yHUs9MbrqeYJm6gsxHuqHI6a-nk_JtfEZVPu0hD0KvTk5-lWEWggjBCQW4MWB9KKl5oE-DHsesjoIxL8fu0sKsrSYp6vxTqmlhlCimLSA1PjCLQK868wG7MzWlTlN0912P8ICt_Uik5hWl-3L-b-WespwmJNP_4ojOT00MUb2SLw6POAlKEctY6Vp4SLqO1v-CJXEQ5y7giklHDJGSi3Sl2rSh9cJE1F1NkM7OdkS38qn00c9JESS8_Ei2cl9t4ABg",
+            "header": {
+                "typ": "JWT",
+                "alg": "RS256"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 256
+        },
+        {
+            "id": "sign-es256-roundtrip",
+            "kind": "encode_decode_ecdsa",
+            "algo": "ES256",
+            "key_ref": "ec_p256",
+            "reference_token_verified": true,
+            "fresh_roundtrip_verified": true,
+            "header": {
+                "typ": "JWT",
+                "alg": "ES256"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 64,
+            "expected_sig_bytes": 64
+        },
+        {
+            "id": "sign-es384-roundtrip",
+            "kind": "encode_decode_ecdsa",
+            "algo": "ES384",
+            "key_ref": "ec_p384",
+            "reference_token_verified": true,
+            "fresh_roundtrip_verified": true,
+            "header": {
+                "typ": "JWT",
+                "alg": "ES384"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 96,
+            "expected_sig_bytes": 96
+        },
+        {
+            "id": "sign-es512-roundtrip",
+            "kind": "encode_decode_ecdsa",
+            "algo": "ES512",
+            "key_ref": "ec_p521",
+            "reference_token_verified": true,
+            "fresh_roundtrip_verified": true,
+            "header": {
+                "typ": "JWT",
+                "alg": "ES512"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 132,
+            "expected_sig_bytes": 132
+        },
+        {
+            "id": "sign-eddsa-roundtrip",
+            "kind": "encode_decode_eddsa",
+            "algo": "EdDSA",
+            "key_ref": "ed25519",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJFZERTQSJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.npM4-Wo3rMQ6dUTOzRw2T7gum__p-V0WZ2UDpWLRd4QKVFHcsD6FY3HAese5StA-2CXf6d7cetuIKw8hBP1RBg",
+            "header": {
+                "typ": "JWT",
+                "alg": "EdDSA"
+            },
+            "decoded_claims": {
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "sub": "42"
+            },
+            "signature_bytes": 64
+        },
+        {
+            "id": "sign-hs256-custom-claims-and-aud-array",
+            "kind": "encode_decode_custom",
+            "algo": "HS256",
+            "key_ref": "hs256_secret",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyIsImF1ZCI6WyJ3ZWIuZXhhbXBsZS50ZXN0IiwibW9iaWxlLmV4YW1wbGUudGVzdCJdLCJyb2xlIjoiZWRpdG9yIiwic2NvcGUiOlsicmVhZCIsIndyaXRlIl19.JMa1G3ou4hD4W57m7ZX70r06i69JyFdHX0dNY8ZNMes",
+            "decoded_claims": {
+                "aud": [
+                    "web.example.test",
+                    "mobile.example.test"
+                ],
+                "exp": 1700003600,
+                "iat": 1700000000,
+                "iss": "https://api.example.test/auth/login",
+                "jti": "jti-synthetic-0001",
+                "nbf": 1700000000,
+                "prv": "23bd5c8949f600adb39e701c400872db7a5976f7",
+                "role": "editor",
+                "scope": [
+                    "read",
+                    "write"
+                ],
+                "sub": "42"
+            }
+        },
+        {
+            "id": "sign-hs256-wrong-secret-fails",
+            "kind": "decode_mismatch",
+            "sign_algo": "HS256",
+            "verify_algo": "HS256",
+            "verify_key_ref": "hs256_secret_alt",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-rs256-wrong-pubkey-fails",
+            "kind": "decode_mismatch",
+            "sign_algo": "RS256",
+            "verify_algo": "RS256",
+            "verify_key_ref": "rsa2048_alt",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-es256-wrong-pubkey-fails",
+            "kind": "decode_mismatch",
+            "sign_algo": "ES256",
+            "verify_algo": "ES256",
+            "verify_key_ref": "ec_p256_alt",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-eddsa-wrong-pubkey-fails",
+            "kind": "decode_mismatch",
+            "sign_algo": "EdDSA",
+            "verify_algo": "EdDSA",
+            "verify_key_ref": "ed25519_alt",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-tampered-payload-fails",
+            "kind": "tampered_payload",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6Ijk5OSIsImp0aSI6Imp0aS1zeW50aGV0aWMtMDAwMSIsInBydiI6IjIzYmQ1Yzg5NDlmNjAwYWRiMzllNzAxYzQwMDg3MmRiN2E1OTc2ZjcifQ.fWQ0ReIlhU5P6fhdXZ3ooJrn4dkjH-c1IUY8Sz5V8bk",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-alg-none-rejected",
+            "kind": "alg_none",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJub25lIn0.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-alg-confusion-hs256-with-rsa-pub-rejected",
+            "kind": "alg_confusion_hs_with_rsa_pub",
+            "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJodHRwczovL2FwaS5leGFtcGxlLnRlc3QvYXV0aC9sb2dpbiIsImlhdCI6MTcwMDAwMDAwMCwibmJmIjoxNzAwMDAwMDAwLCJleHAiOjE3MDAwMDM2MDAsInN1YiI6IjQyIiwianRpIjoianRpLXN5bnRoZXRpYy0wMDAxIiwicHJ2IjoiMjNiZDVjODk0OWY2MDBhZGIzOWU3MDFjNDAwODcyZGI3YTU5NzZmNyJ9.WAxuBmzhgra5TOQd1jcnoU5pb60VEZnclOBRTfFplrU",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-alg-mismatch-hs384-token-on-hs256-rejected",
+            "kind": "decode_mismatch",
+            "sign_algo": "HS384",
+            "verify_algo": "HS256",
+            "verify_key_ref": "hs384_secret",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-alg-mismatch-es256-token-on-es384-rejected",
+            "kind": "decode_mismatch",
+            "sign_algo": "ES256",
+            "verify_algo": "ES384",
+            "verify_key_ref": "ec_p384",
+            "verified": false,
+            "exception_class": "TokenInvalidException"
+        },
+        {
+            "id": "sign-short-hs256-secret-rejected",
+            "kind": "weak_key",
+            "algo": "HS256",
+            "key_ref": "short_secret_16",
+            "accepted": false,
+            "exception_class": "JWTException"
+        },
+        {
+            "id": "sign-short-rsa1024-key-rejected",
+            "kind": "weak_key",
+            "algo": "RS256",
+            "key_ref": "rsa1024_weak",
+            "accepted": false,
+            "exception_class": "JWTException"
+        },
+        {
+            "id": "sign-missing-secret-throws",
+            "kind": "secret_missing",
+            "accepted": false,
+            "exception_class": "SecretMissingException"
+        },
+        {
+            "id": "sign-unknown-algo-throws",
+            "kind": "unknown_algo",
+            "algo": "NONE",
+            "accepted": false,
+            "exception_class": "JWTException"
+        }
+    ]
+}

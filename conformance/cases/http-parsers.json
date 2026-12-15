@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "cases": [
+    { "id": "parser-auth-header-standard-bearer", "kind": "auth_headers", "headers": { "Authorization": "Bearer aaa.bbb.ccc" } },
+    { "id": "parser-auth-header-lowercase-prefix", "kind": "auth_headers", "headers": { "Authorization": "bearer aaa.bbb.ccc" } },
+    { "id": "parser-auth-header-comma-separated", "kind": "auth_headers", "headers": { "Authorization": "Basic dXNlcjpwYXNz, Bearer aaa.bbb.ccc" } },
+    { "id": "parser-auth-header-custom-name-and-prefix", "kind": "auth_headers", "header_name": "X-Custom-Auth", "prefix": "Token", "headers": { "X-Custom-Auth": "Token aaa.bbb.ccc" } },
+    { "id": "parser-auth-header-alt-server-var", "kind": "auth_headers", "server": { "HTTP_AUTHORIZATION": "Bearer aaa.bbb.ccc" } },
+    { "id": "parser-auth-header-missing-prefix", "kind": "auth_headers", "headers": { "Authorization": "Basic dXNlcjpwYXNz" } },
+    { "id": "parser-query-string-default", "kind": "query_string", "query": { "token": "aaa.bbb.ccc" } },
+    { "id": "parser-query-string-custom-key", "kind": "query_string", "key": "jwt", "query": { "jwt": "aaa.bbb.ccc" } },
+    { "id": "parser-input-source-post-body", "kind": "input_source", "method": "POST", "body": { "token": "aaa.bbb.ccc" } },
+    { "id": "parser-route-params-default", "kind": "route_params", "route_params": { "token": "aaa.bbb.ccc" } },
+    { "id": "parser-cookies-default-plain", "kind": "cookies", "decrypt": false, "cookies": { "token": "aaa.bbb.ccc" } },
+    { "id": "parser-cookies-custom-key", "kind": "cookies", "decrypt": false, "key": "jwt_cookie", "cookies": { "jwt_cookie": "aaa.bbb.ccc" } },
+    { "id": "parser-chain-priority-order", "kind": "chain", "headers": { "Authorization": "Bearer from.header.tok" }, "query": { "token": "from.query.tok" }, "cookies": { "token": "from.cookie.tok" } },
+    { "id": "parser-chain-fallback-to-cookie", "kind": "chain", "headers": {}, "query": {}, "cookies": { "token": "from.cookie.tok" } },
+    { "id": "parser-chain-empty-returns-null", "kind": "chain", "headers": {}, "query": {}, "cookies": {} }
+  ]
+}

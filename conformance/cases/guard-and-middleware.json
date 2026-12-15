@@ -1,0 +1,17 @@
+{
+  "schema": 1,
+  "now": 1700000000,
+  "cases": [
+    { "id": "guard-attempt-and-user", "kind": "guard_attempt_and_user" },
+    { "id": "guard-attempt-wrong-credentials", "kind": "guard_attempt_wrong_credentials" },
+    { "id": "guard-validate-and-once", "kind": "guard_validate_and_once" },
+    { "id": "guard-login-logout-invalidate", "kind": "guard_login_logout_invalidate" },
+    { "id": "guard-token-by-id-and-by-id", "kind": "guard_token_by_id_and_by_id" },
+    { "id": "guard-subject-lock-mismatch-returns-null", "kind": "guard_subject_lock_mismatch" },
+    { "id": "guard-user-or-fail-throws-when-guest", "kind": "guard_user_or_fail_guest" },
+    { "id": "middleware-authenticate-valid-and-missing", "kind": "middleware_authenticate" },
+    { "id": "middleware-check-passes-guest-and-auth", "kind": "middleware_check" },
+    { "id": "middleware-refresh-sets-auth-header", "kind": "middleware_refresh" },
+    { "id": "middleware-authenticate-and-renew", "kind": "middleware_renew" }
+  ]
+}
