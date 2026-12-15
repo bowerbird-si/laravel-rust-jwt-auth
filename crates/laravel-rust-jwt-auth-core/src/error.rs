@@ -35,6 +35,12 @@ pub enum Error {
     /// PHP `JWTException`: invalidation requires the blacklist.
     #[error("blacklist disabled")]
     BlacklistDisabled,
+    /// PHP `UserNotDefinedException`: the request has no authenticated user.
+    #[error("authenticated user missing")]
+    UserNotDefined,
+    /// The authentication provider could not look up a user.
+    #[error("user lookup failed")]
+    UserProvider,
     /// The blacklist storage operation failed.
     #[error("blacklist storage operation failed")]
     Storage,

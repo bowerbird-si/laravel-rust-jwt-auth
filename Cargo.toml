@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = ["crates/*"]
+exclude = ["fuzz"]
 
 [workspace.package]
 version = "0.1.0"
@@ -12,6 +13,7 @@ homepage = "https://oss.bowerbird.si/jwt-auth/"
 authors = ["Bowerbird SI"]
 
 [workspace.dependencies]
+laravel-rust = { version = "0.3", default-features = false }
 base64 = "0.22"
 ed25519-dalek = { version = "3", features = ["pkcs8", "pem", "zeroize"] }
 getrandom = { version = "0.4", features = ["sys_rng"] }

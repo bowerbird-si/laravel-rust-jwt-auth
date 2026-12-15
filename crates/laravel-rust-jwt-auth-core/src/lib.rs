@@ -19,7 +19,7 @@ mod storage;
 mod token;
 mod validator;
 
-pub use blacklist::Blacklist;
+pub use blacklist::{Blacklist, blacklist_record};
 pub use claims::{ClaimFactory, PayloadFactory, subject_model_hash, verify_subject_model};
 pub use clock::{Clock, FixedClock, SystemClock};
 pub use config::CoreConfig;
@@ -31,7 +31,7 @@ pub use keygen::{
     generate_secret,
 };
 pub use keys::{Algorithm, KeyResolver, Keyring, Secret, SigningKey, VerifyingKey};
-pub use manager::{Manager, RefreshOptions};
+pub use manager::{Manager, RefreshOptions, make_refresh_payload};
 pub use parser::{
     AuthHeaders, CookieDecryptor, Cookies, InputSource, ParserChain, QueryString, RouteParams, TokenParser,
     TokenSource,

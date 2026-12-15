@@ -1,7 +1,7 @@
 # laravel-rust-jwt-auth
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-jwt-auth/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-jwt-auth/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/docs/index.md) [![PHP parity: partial](https://img.shields.io/badge/parity-partial%20%C2%B7%20112%20fixtures-yellow?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-jwt-auth/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-jwt-auth/actions/workflows/ci.yml) [![status: pre-release](https://img.shields.io/badge/status-pre--release-orange?style=flat)](#status-and-licence) [![docs](https://img.shields.io/badge/docs-guide-blue?style=flat&logo=readthedocs)](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/docs/index.md) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20112%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
 <!-- /kit:badges -->
 
 Rust port of [`php-open-source-saver/jwt-auth`](https://github.com/PHP-Open-Source-Saver/jwt-auth): JWT authentication guard, token signing, refresh, blacklisting, and HTTP parsers.
@@ -16,13 +16,112 @@ that PHP itself generates.
 ```toml
 [dependencies]
 laravel-rust-jwt-auth = { git = "https://github.com/bowerbird-si/laravel-rust-jwt-auth" }
+laravel-rust = { version = "0.3", default-features = false }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
 
 ```rust
-//! Quick start: the README shows this program, and CI builds and runs it.
+//! Issue, verify, and refresh a JWT with Laravel for Rust.
+use laravel::{
+    Application,
+    auth::{Authenticatable, Authenticated, UserProvider},
+    config::Env,
+    hash::PasswordHash,
+};
+use laravel_rust_jwt_auth::{
+    JwtAuthServiceProvider, JwtAuthenticate, JwtConfig, JwtManager, JwtSubject, RefreshOptions,
+    core::generate_secret,
+};
+use serde_json::{Map, Value};
 
-fn main() {
-    println!("laravel-rust-jwt-auth {}", laravel_rust_jwt_auth::version());
+#[derive(Clone)]
+struct Member(u64);
+
+impl Authenticatable for Member {
+    type Id = u64;
+
+    fn auth_id(&self) -> u64 {
+        self.0
+    }
+    fn auth_password(&self) -> Option<&PasswordHash> {
+        None
+    }
+    fn remember_token(&self) -> Option<&str> {
+        None
+    }
+}
+
+impl JwtSubject for Member {
+    fn jwt_identifier(&self) -> String {
+        self.0.to_string()
+    }
+    fn jwt_custom_claims(&self) -> Map<String, Value> {
+        Map::new()
+    }
+    fn jwt_subject_model(&self) -> &'static str {
+        "App\\Models\\Member"
+    }
+}
+
+struct Members;
+
+impl UserProvider for Members {
+    type User = Member;
+
+    async fn find(&self, id: &u64) -> laravel::Result<Option<Member>> {
+        Ok((*id == 42).then_some(Member(*id)))
+    }
+
+    async fn find_for_login(&self, _: &str) -> laravel::Result<Option<Member>> {
+        Ok(None)
+    }
+    async fn update_password(&self, _: &Member, _: &PasswordHash) -> laravel::Result<()> {
+        Ok(())
+    }
+    async fn update_remember_token(&self, _: &Member, _: &str) -> laravel::Result<()> {
+        Ok(())
+    }
+}
+
+async fn profile(Authenticated(member): Authenticated<Member>) -> String {
+    member.auth_id().to_string()
+}
+
+#[tokio::main]
+async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    let mut jwt = JwtConfig::default();
+    // An ephemeral key keeps this example self-contained. In an app, configure JWT_SECRET.
+    jwt.secret = Some(generate_secret(64)?);
+    let app = Application::configure()
+        .replace_env(Env::default())
+        .with_providers(|providers| {
+            providers.add(JwtAuthServiceProvider::<Members>::new().with_config(jwt));
+        })
+        .with_services(|services| {
+            services.instance(Members);
+        })
+        .with_routing(|routing, _| {
+            routing.routes(|routes| {
+                routes
+                    .get("/profile", profile)
+                    .middleware(JwtAuthenticate::<Members>::new());
+            });
+        })
+        .try_create()?;
+    app.boot().await.map_err(std::io::Error::other)?;
+    app.scope(async || -> Result<(), Box<dyn std::error::Error>> {
+        let jwt = laravel::resolve::<JwtManager>()
+            .await
+            .map_err(std::io::Error::other)?;
+        let token = jwt.from_subject(&Member(42), "https://example.test")?;
+        assert!(jwt.check(&token).await);
+        let replacement = jwt.refresh(&token, RefreshOptions::default()).await?;
+        assert!(jwt.check(&replacement).await);
+        assert!(!jwt.check(&token).await);
+        Ok(())
+    })
+    .await
 }
 ```
 
@@ -36,7 +135,7 @@ Follows [php-open-source-saver/jwt-auth](https://github.com/PHP-Open-Source-Save
 
 | Parity level | Abilities | Covered | Diverged | Planned | PHP fixtures | Last verified |
 | --- | --- | --- | --- | --- | --- | --- |
-| partial | 56 | 42 | 5 | 9 | 112 | 2026-12-15 |
+| full | 56 | 51 | 5 | 0 | 112 | 2026-12-15 |
 
 Fixtures are generated by PHP itself: PHP 8.5, illuminate/auth v13.46.0, illuminate/cache v13.46.0, illuminate/config v13.46.0, illuminate/container v13.46.0, illuminate/events v13.46.0, illuminate/http v13.46.0, illuminate/routing v13.46.0, illuminate/support v13.46.0, lcobucci/jwt 5.7.0, nesbot/carbon 3.15.2, php-open-source-saver/jwt-auth v2.10.0, symfony/http-foundation v8.2.1.
 
@@ -45,7 +144,14 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 
 ## Differences from PHP
 
-None yet. Every deliberate difference is listed here, with its reason.
+- Storage, auth and signing providers use typed Rust services. The legacy Namshi provider
+  and PHP-specific Lumen, Octane and `vendor:publish` hooks are omitted.
+- An enabled blacklist always rejects revoked tokens.
+- Laravel cache repositories use a 100-year TTL for permanent records. Clearing the blacklist
+  switches the JWT cache namespace and preserves other application entries.
+- The guard returns the user from `once` and `once_using_id` without creating session state.
+
+See the parity matrix for each upstream behavior and its evidence.
 
 ## Installation and configuration
 
@@ -56,12 +162,12 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-jwt-auth` | none | — | — | 1.99 |
+| `laravel-rust-jwt-auth` | `laravel-rust` 0.3 | 0.3.0 | 0.3.0 | 1.99 |
 | `laravel-rust-jwt-auth-core` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-21 tests · 112 PHP fixtures (counted by `kit readme`)
+42 tests · 112 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->

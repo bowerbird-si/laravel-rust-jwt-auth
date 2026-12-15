@@ -109,30 +109,47 @@ impl Blacklist {
     }
 
     fn record(&self, payload: &Payload) -> Result<(BlacklistEntry, Option<u64>), Error> {
-        let Some(exp) = timestamp(payload, "exp")? else {
-            return Ok((BlacklistEntry::Forever, None));
-        };
-        let now = self.clock.now_unix();
-        let grace_period = i64::try_from(self.grace_period).map_err(|_| Error::InvalidConfig)?;
-        let grace_until = now.checked_add(grace_period).ok_or(Error::InvalidConfig)?;
-        let entry = BlacklistEntry::GraceUntil(grace_until);
-        let Some(refresh_ttl) = self.refresh_ttl else {
-            return Ok((entry, None));
-        };
-        let iat = timestamp(payload, "iat")?.ok_or(Error::TokenInvalid)?;
-        let refresh_until = iat
-            .checked_add(minutes_to_seconds(refresh_ttl)?)
-            .ok_or(Error::TokenInvalid)?;
-        let retention = exp
-            .max(refresh_until)
-            .checked_add(self.leeway)
-            .and_then(|end| end.checked_add(60))
-            .and_then(|end| end.checked_sub(now))
-            .ok_or(Error::TokenInvalid)?;
-        // PHP rounds the remaining cache lifetime to the nearest minute. Keep the
-        // entry beyond the grace period even if it exceeds the token's lifetime.
-        let rounded = (retention.max(60) as u64 + 30) / 60 * 60;
-        let ttl = rounded.max(self.grace_period.checked_add(1).ok_or(Error::InvalidConfig)?);
-        Ok((entry, Some(ttl)))
+        blacklist_record(
+            payload,
+            self.clock.now_unix(),
+            self.grace_period,
+            self.refresh_ttl,
+            self.leeway,
+        )
     }
+}
+
+/// Computes the PHP `Blacklist` grace deadline and cache retention in seconds.
+/// A missing retention means the backend should keep the entry indefinitely.
+pub fn blacklist_record(
+    payload: &Payload,
+    now: i64,
+    grace_period: u64,
+    refresh_ttl: Option<u64>,
+    leeway: i64,
+) -> Result<(BlacklistEntry, Option<u64>), Error> {
+    let Some(exp) = timestamp(payload, "exp")? else {
+        return Ok((BlacklistEntry::Forever, None));
+    };
+    let grace_seconds = i64::try_from(grace_period).map_err(|_| Error::InvalidConfig)?;
+    let grace_until = now.checked_add(grace_seconds).ok_or(Error::InvalidConfig)?;
+    let entry = BlacklistEntry::GraceUntil(grace_until);
+    let Some(refresh_ttl) = refresh_ttl else {
+        return Ok((entry, None));
+    };
+    let iat = timestamp(payload, "iat")?.ok_or(Error::TokenInvalid)?;
+    let refresh_until = iat
+        .checked_add(minutes_to_seconds(refresh_ttl)?)
+        .ok_or(Error::TokenInvalid)?;
+    let retention = exp
+        .max(refresh_until)
+        .checked_add(leeway)
+        .and_then(|end| end.checked_add(60))
+        .and_then(|end| end.checked_sub(now))
+        .ok_or(Error::TokenInvalid)?;
+    // PHP rounds the remaining cache lifetime to the nearest minute. Keep the
+    // entry beyond the grace period even if it exceeds the token's lifetime.
+    let rounded = (retention.max(60) as u64 + 30) / 60 * 60;
+    let ttl = rounded.max(grace_period.checked_add(1).ok_or(Error::InvalidConfig)?);
+    Ok((entry, Some(ttl)))
 }

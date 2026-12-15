@@ -15,6 +15,22 @@ homepage.workspace = true
 authors.workspace = true
 
 [dependencies]
+laravel-rust.workspace = true
+laravel_rust_core = { package = "laravel-rust-core", version = "0.3", default-features = false }
+laravel_rust_http = { package = "laravel-rust-http", version = "0.3", default-features = false }
+laravel-rust-jwt-auth-core = { version = "0.1.0", path = "../laravel-rust-jwt-auth-core" }
+async-trait = "0.1"
+clap = { version = "4.5", features = ["derive"] }
+form_urlencoded = "1"
+getrandom.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+tokio = { version = "1", features = ["rt", "sync"] }
+zeroize.workspace = true
+tempfile = "3"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 
 [lints]
 workspace = true

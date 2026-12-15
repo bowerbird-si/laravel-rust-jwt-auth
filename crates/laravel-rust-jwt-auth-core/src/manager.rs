@@ -102,38 +102,11 @@ impl Manager {
     /// Issues a replacement token and revokes the old one, like PHP `Manager::refresh`.
     pub fn refresh(&self, token: &Token, options: RefreshOptions) -> Result<Token, Error> {
         let old = self.decode_for_refresh(token)?;
-        let clock = FixedClock::new(self.clock.now_unix());
-        let issuer = old.iss().unwrap_or_default();
-        let generated = PayloadFactory::new(self.config.ttl).make(issuer, &clock, Map::new())?;
-        let mut claims = generated.claims().clone();
-
-        for (name, value) in old.claims() {
-            if !reserved(name) && (!options.reset_claims || self.config.persistent_claims.contains(name)) {
-                claims.insert(name.clone(), value.clone());
-            }
-        }
-        for (name, value) in options.extra_claims {
-            if !reserved(&name) {
-                claims.insert(name, value);
-            }
-        }
-        let subject = old
-            .sub()
-            .filter(|value| !value.is_null())
-            .ok_or(Error::TokenInvalid)?;
-        claims.insert("sub".into(), subject.clone());
-        if let Some(model) = old.get("prv") {
-            claims.insert("prv".into(), model.clone());
-        }
-        if !self.config.refresh_iat {
-            claims.insert("iat".into(), old.iat().ok_or(Error::TokenInvalid)?.into());
-        }
-
-        let payload = Payload::new(claims);
-        PayloadValidator::new(&self.config, &clock).validate(&payload, DecodeMode::Standard)?;
+        let force_forever = options.force_forever;
+        let payload = make_refresh_payload(&self.config, self.clock.now_unix(), &old, options)?;
         let replacement = self.encode(&payload)?;
         if self.config.blacklist_enabled {
-            self.blacklist.revoke_for_refresh(&old, options.force_forever)?;
+            self.blacklist.revoke_for_refresh(&old, force_forever)?;
         }
         Ok(replacement)
     }
@@ -174,4 +147,43 @@ impl Manager {
 
 fn reserved(claim: &str) -> bool {
     matches!(claim, "iss" | "iat" | "exp" | "nbf" | "sub" | "jti" | "prv")
+}
+
+/// Builds the replacement claims for PHP `Manager::refresh` from an already verified payload.
+pub fn make_refresh_payload(
+    config: &CoreConfig,
+    now: i64,
+    old: &Payload,
+    options: RefreshOptions,
+) -> Result<Payload, Error> {
+    let clock = FixedClock::new(now);
+    let issuer = old.iss().unwrap_or_default();
+    let generated = PayloadFactory::new(config.ttl).make(issuer, &clock, Map::new())?;
+    let mut claims = generated.claims().clone();
+
+    for (name, value) in old.claims() {
+        if !reserved(name) && (!options.reset_claims || config.persistent_claims.contains(name)) {
+            claims.insert(name.clone(), value.clone());
+        }
+    }
+    for (name, value) in options.extra_claims {
+        if !reserved(&name) {
+            claims.insert(name, value);
+        }
+    }
+    let subject = old
+        .sub()
+        .filter(|value| !value.is_null())
+        .ok_or(Error::TokenInvalid)?;
+    claims.insert("sub".into(), subject.clone());
+    if let Some(model) = old.get("prv") {
+        claims.insert("prv".into(), model.clone());
+    }
+    if !config.refresh_iat {
+        claims.insert("iat".into(), old.iat().ok_or(Error::TokenInvalid)?.into());
+    }
+
+    let payload = Payload::new(claims);
+    PayloadValidator::new(config, &clock).validate(&payload, DecodeMode::Standard)?;
+    Ok(payload)
 }

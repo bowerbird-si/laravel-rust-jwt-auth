@@ -1,26 +1,36 @@
-//! Rust port of php-open-source-saver/jwt-auth: JWT authentication guard, token signing, refresh, blacklisting, and HTTP parsers.
+//! Laravel for Rust adapter for php-open-source-saver/jwt-auth.
 //!
-//! Upstream: <https://github.com/PHP-Open-Source-Saver/jwt-auth>
-//!
-//! ```
-//! assert_eq!(laravel_rust_jwt_auth::version(), env!("CARGO_PKG_VERSION"));
-//! ```
+//! Register [JwtAuthServiceProvider] to configure JWT authentication for the application.
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-/// The version of this crate.
-///
-/// ```
-/// assert!(!laravel_rust_jwt_auth::version().is_empty());
-/// ```
+mod commands;
+mod config;
+mod guard;
+mod http_parser;
+mod manager;
+mod middleware;
+mod provider;
+mod storage;
+
+pub use laravel_rust_jwt_auth_core as core;
+
+pub use crate::core::{
+    Algorithm, AuthHeaders, BlacklistEntry, Clock, Cookies, CoreConfig, Error, FixedClock, InputSource,
+    JwtSigner, JwtSubject, JwtVerifier, KeyResolver, Keyring, ParserChain, Payload, QueryString,
+    RefreshOptions, RouteParams, Secret, SigningKey, SystemClock, Token, TokenParser, TokenSource,
+    VerifyingKey,
+};
+pub use commands::{JwtGenerateCertsCommand, JwtSecretCommand};
+pub use config::JwtConfig;
+pub use guard::{JwtClaims, JwtGuard};
+pub use http_parser::LaravelRequestParser;
+pub use manager::JwtManager;
+pub use middleware::{JwtAuthenticate, JwtAuthenticateAndRenew, JwtCheck, JwtRefreshToken};
+pub use provider::JwtAuthServiceProvider;
+pub use storage::{AsyncBlacklist, AsyncBlacklistStorage, AsyncInMemoryStorage, CacheBlacklistStorage};
+
+/// Returns the adapter crate's version.
 pub fn version() -> &'static str {
     env!("CARGO_PKG_VERSION")
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn version_is_set() {
-        assert_eq!(super::version(), env!("CARGO_PKG_VERSION"));
-    }
 }
