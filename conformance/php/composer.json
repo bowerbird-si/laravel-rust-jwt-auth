@@ -1,0 +1,13 @@
+{
+    "name": "bowerbird-si/laravel-rust-jwt-auth-conformance",
+    "description": "The PHP oracle for laravel-rust-jwt-auth's conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "php-open-source-saver/jwt-auth": "v2.10.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}

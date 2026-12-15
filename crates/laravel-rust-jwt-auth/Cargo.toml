@@ -1,0 +1,20 @@
+[package]
+name = "laravel-rust-jwt-auth"
+description = "Rust port of php-open-source-saver/jwt-auth: JWT authentication guard, token signing, refresh, blacklisting, and HTTP parsers. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-jwt-auth"
+readme = "README.md"
+keywords = ["laravel", "jwt", "jwt-auth", "authentication", "auth"]
+categories = ["authentication", "web-programming"]
+include = ["src/**", "examples/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+
+[lints]
+workspace = true
