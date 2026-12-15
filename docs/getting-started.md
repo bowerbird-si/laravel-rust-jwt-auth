@@ -9,24 +9,24 @@ Install `laravel-rust-jwt-auth`, generate a signing secret, register the service
 
 ## Installation
 
-Add the crate to your `Cargo.toml` (before the first crates.io release, install from Git):
+Add the crate to your `Cargo.toml`:
 
 ```shellscript
-cargo add --git https://github.com/bowerbird-si/laravel-rust-jwt-auth laravel-rust-jwt-auth
+cargo add laravel-rust-jwt-auth
 ```
 
 Or add the dependency directly:
 
 ```toml
 [dependencies]
-laravel-rust-jwt-auth = { git = "https://github.com/bowerbird-si/laravel-rust-jwt-auth" }
+laravel-rust-jwt-auth = "0.1"
 laravel-rust = { version = "0.3", default-features = false }
 ```
 
 If you only need signing, verification, claims validation, and in-memory blacklisting without Laravel for Rust, add `laravel-rust-jwt-auth-core` instead:
 
 ```shellscript
-cargo add --git https://github.com/bowerbird-si/laravel-rust-jwt-auth laravel-rust-jwt-auth-core
+cargo add laravel-rust-jwt-auth-core
 ```
 
 ## Generate a signing secret

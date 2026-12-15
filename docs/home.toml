@@ -1,6 +1,6 @@
 tagline = "Rust port of php-open-source-saver/jwt-auth: JWT guard, signing, refresh, blacklisting, and parsers."
 lead = "Signs and verifies JWTs with HS256/384/512, RS256/384/512, ES256/384/512, and EdDSA, enforces claims and subject locks, stores revocations in the Laravel cache with grace windows, and ships a framework-free core crate verified against 112 PHP 8.5 fixtures."
-install = "cargo add --git https://github.com/bowerbird-si/laravel-rust-jwt-auth laravel-rust-jwt-auth"
+install = "cargo add laravel-rust-jwt-auth"
 
 [[feature]]
 title = "Ten signing algorithms"
