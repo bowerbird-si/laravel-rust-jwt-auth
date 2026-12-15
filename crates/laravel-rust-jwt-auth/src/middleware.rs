@@ -44,7 +44,7 @@ struct VerifiedGuard<U>(PhantomData<fn() -> U>);
 impl<U: Authenticatable> RequestGuard for VerifiedGuard<U> {
     type User = U;
 
-    async fn user(&self, request: &Request) -> laravel::Result<Option<U>> {
+    async fn user(&self, request: &mut Request) -> laravel::Result<Option<U>> {
         Ok(request
             .extension::<VerifiedUser<U>>()
             .map(|principal| principal.0.clone()))
