@@ -147,6 +147,7 @@ Every ability is listed in [`parity.toml`](https://github.com/bowerbird-si/larav
 - Storage, auth and signing providers use typed Rust services. The legacy Namshi provider
   and PHP-specific Lumen, Octane and `vendor:publish` hooks are omitted.
 - An enabled blacklist always rejects revoked tokens.
+- Configured `leeway` is applied consistently to `exp`, `nbf`, `iat`, and `refresh_ttl`.
 - Laravel cache repositories use a 100-year TTL for permanent records. Clearing the blacklist
   switches the JWT cache namespace and preserves other application entries.
 - The guard returns the user from `once` and `once_using_id` without creating session state.
@@ -185,7 +186,7 @@ sure, open an issue first.
 
 ## Credits
 
-Based on [php-open-source-saver/jwt-auth](https://github.com/PHP-Open-Source-Saver/jwt-auth). Its licence notice is in [NOTICE](NOTICE).
+Based on [php-open-source-saver/jwt-auth](https://github.com/PHP-Open-Source-Saver/jwt-auth) (MIT) and [lcobucci/jwt](https://github.com/lcobucci/jwt) (BSD-3-Clause). Their licence notices are in [NOTICE](NOTICE).
 
 ## Status and licence
 
