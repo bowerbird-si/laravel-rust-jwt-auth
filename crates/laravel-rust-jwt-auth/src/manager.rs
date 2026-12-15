@@ -81,6 +81,10 @@ impl JwtManager {
         Ok(replacement)
     }
 
+    pub(crate) async fn decode_for_refresh(&self, token: &Token) -> Result<Payload, Error> {
+        self.decode_mode(token, DecodeMode::Refresh).await
+    }
+
     /// Revokes an authenticated token, like PHP `Manager::invalidate`.
     pub async fn invalidate(&self, token: &Token, force_forever: bool) -> Result<(), Error> {
         if !self.config.blacklist_enabled {

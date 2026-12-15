@@ -324,6 +324,7 @@ fn claims_and_validation() {
             "payload_validate" => {
                 let clock = FixedClock::new(input["now"].as_i64().unwrap());
                 let mut config = CoreConfig::default();
+                config.lock_subject = false;
                 config.leeway = input["leeway"].as_i64().unwrap();
                 if let Some(required) = input.get("required_claims") {
                     config.required_claims = strings(required);

@@ -146,9 +146,12 @@ pub fn blacklist_record(
     let refresh_until = iat
         .checked_add(minutes_to_seconds(refresh_ttl)?)
         .ok_or(Error::TokenInvalid)?;
+    // Retain the revocation through both the token's leeway and up to one
+    // configured leeway of inter-worker clock lag (plus 60 seconds matching PHP).
     let retention = exp
         .max(refresh_until)
         .checked_add(leeway)
+        .and_then(|end| end.checked_add(leeway))
         .and_then(|end| end.checked_add(60))
         .and_then(|end| end.checked_sub(now))
         .ok_or(Error::TokenInvalid)?;

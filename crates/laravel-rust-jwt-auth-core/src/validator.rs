@@ -48,6 +48,11 @@ impl<'a> PayloadValidator<'a> {
             !matches!(sub, Value::String(value) if !value.is_empty()) && !sub.is_i64() && !sub.is_u64()
         }) || ((payload.has_key("jti") || mode == DecodeMode::Revocation)
             && payload.jti().is_none_or(str::is_empty))
+            || (payload.has_key("prv") && payload.prv().is_none_or(str::is_empty))
+            || (mode != DecodeMode::Revocation
+                && self.config.lock_subject
+                && !self.config.allow_unbound_subject
+                && payload.prv().is_none_or(str::is_empty))
         {
             return Err(Error::TokenInvalid);
         }

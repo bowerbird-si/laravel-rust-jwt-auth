@@ -24,6 +24,7 @@ pub struct JwtAuthServiceProvider<P> {
     parser: Option<Arc<ParserChain>>,
     keyring: Option<Arc<dyn KeyResolver>>,
     allow_process_local_blacklist: bool,
+    require_existing_generation: bool,
     user_provider: PhantomData<fn() -> P>,
 }
 
@@ -44,6 +45,7 @@ impl<P> JwtAuthServiceProvider<P> {
             parser: None,
             keyring: None,
             allow_process_local_blacklist: false,
+            require_existing_generation: false,
             user_provider: PhantomData,
         }
     }
@@ -63,6 +65,12 @@ impl<P> JwtAuthServiceProvider<P> {
     /// Overrides the cache repository backing PHP's Illuminate storage provider.
     pub fn with_cache_store(mut self, repository: Repository) -> Self {
         self.repository = Some(repository);
+        self
+    }
+
+    /// Requires the shared blacklist generation to already exist instead of bootstrapping a new one.
+    pub fn require_existing_blacklist_generation(mut self) -> Self {
+        self.require_existing_generation = true;
         self
     }
 
@@ -117,6 +125,7 @@ impl<P: UserProvider> ServiceProvider for JwtAuthServiceProvider<P> {
         let storage = self.storage.clone();
         let keyring = self.keyring.clone();
         let allow_process_local = self.allow_process_local_blacklist;
+        let require_existing_generation = self.require_existing_generation;
         app.singleton::<JwtManager, _, _>(move |container| {
             let clock = clock.clone();
             let repository = repository.clone();
@@ -137,7 +146,17 @@ impl<P: UserProvider> ServiceProvider for JwtAuthServiceProvider<P> {
                     }
                     (None, repository) => {
                         let repository = match repository {
-                            Some(repository) => repository,
+                            Some(repository) => {
+                                if core.blacklist_enabled {
+                                    validate_store_driver(
+                                        &container,
+                                        repository.name(),
+                                        allow_process_local,
+                                        false,
+                                    )?;
+                                }
+                                repository
+                            }
                             None => {
                                 configured_cache_store(
                                     &container,
@@ -147,7 +166,11 @@ impl<P: UserProvider> ServiceProvider for JwtAuthServiceProvider<P> {
                                 .await?
                             }
                         };
-                        let storage = CacheBlacklistStorage::new(repository);
+                        let storage = if require_existing_generation {
+                            CacheBlacklistStorage::with_existing_generation(repository)
+                        } else {
+                            CacheBlacklistStorage::new(repository)
+                        };
                         if core.blacklist_enabled {
                             storage.init().await.map_err(framework_error)?;
                         }
@@ -203,12 +226,29 @@ async fn configured_cache_store(
 ) -> laravel::Result<Repository> {
     let config = container.config();
     let name = store.unwrap_or(&config.cache.default);
-    let driver = config
-        .cache
-        .stores
-        .get(name)
-        .ok_or_else(|| framework_error(Error::Storage))?
-        .driver();
+    validate_store_driver(container, name, allow_process_local, true)?;
+    container
+        .resolve::<CacheManager>()
+        .await?
+        .store(name)
+        .map_err(|_| framework_error(Error::Storage))
+}
+
+fn validate_store_driver(
+    container: &Container,
+    name: &str,
+    allow_process_local: bool,
+    require_configured: bool,
+) -> laravel::Result<()> {
+    let config = container.config();
+    let Some(store) = config.cache.stores.get(name) else {
+        return if require_configured {
+            Err(framework_error(Error::Storage))
+        } else {
+            Ok(())
+        };
+    };
+    let driver = store.driver();
     if driver.eq_ignore_ascii_case("discard") || driver.eq_ignore_ascii_case("failover") {
         return Err(laravel::Error::msg(
             "JWT blacklisting requires a retaining cache store without failover",
@@ -219,11 +259,7 @@ async fn configured_cache_store(
             "JWT memory blacklisting requires allow_process_local_blacklist() outside testing",
         ));
     }
-    container
-        .resolve::<CacheManager>()
-        .await?
-        .store(name)
-        .map_err(|_| framework_error(Error::Storage))
+    Ok(())
 }
 
 fn crypto(

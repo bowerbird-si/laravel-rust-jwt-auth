@@ -214,6 +214,7 @@ fn enforces_token_size_depth_and_canonical_segments() {
 #[test]
 fn rejects_timestamp_type_errors_and_overflow() {
     let mut config = CoreConfig::default();
+    config.lock_subject = false;
     config.leeway = 1;
     let clock = FixedClock::new(NOW);
     for claim in ["exp", "nbf", "iat"] {
@@ -271,6 +272,7 @@ fn rejects_timestamp_type_errors_and_overflow() {
 fn refresh_applies_leeway_at_the_exact_boundary() {
     let payload = claims(json!({"iss":"test","iat":NOW,"nbf":NOW,"exp":NOW,"sub":"42","jti":"id"}));
     let mut config = CoreConfig::default();
+    config.lock_subject = false;
     config.refresh_ttl = Some(1);
     config.leeway = 5;
     let boundary = FixedClock::new(NOW + 65);
@@ -850,4 +852,65 @@ fn enforces_maximum_operational_leeway() {
         Manager::new(config, JwtSigner::new(key), verifier, storage, clock),
         Err(Error::InvalidConfig)
     ));
+}
+
+#[test]
+fn decode_check_and_refresh_enforce_prv_presence_and_shape() {
+    let clock = Arc::new(FixedClock::new(NOW));
+    let storage = Arc::new(InMemoryStorage::new(clock.clone()));
+    let strict_mgr = manager(CoreConfig::default(), clock.clone(), storage.clone());
+    let unbound = claims(json!({"iss":"test","iat":NOW,"nbf":NOW,"exp":NOW + 60,"sub":"42","jti":"unbound"}));
+    let unbound_tok = strict_mgr.encode(&unbound).unwrap();
+    assert_eq!(strict_mgr.decode(&unbound_tok, true), Err(Error::TokenInvalid));
+    assert_eq!(
+        strict_mgr.refresh(&unbound_tok, RefreshOptions::default()),
+        Err(Error::TokenInvalid)
+    );
+    let jwt_strict = laravel_rust_jwt_auth_core::Jwt::new(Arc::new(strict_mgr));
+    assert!(!jwt_strict.check(&unbound_tok));
+
+    for (lock_subject, allow_unbound) in [(false, false), (true, true)] {
+        let mut cfg = CoreConfig::default();
+        cfg.lock_subject = lock_subject;
+        cfg.allow_unbound_subject = allow_unbound;
+        let mgr = manager(cfg, clock.clone(), storage.clone());
+        for bad_prv in [Value::Null, json!(""), json!(123), json!([])] {
+            let malformed = claims(json!({
+                "iss":"test","iat":NOW,"nbf":NOW,"exp":NOW + 60,"sub":"42","jti":"bad-prv","prv":bad_prv
+            }));
+            let tok = mgr.encode(&malformed).unwrap();
+            assert_eq!(mgr.decode(&tok, true), Err(Error::TokenInvalid));
+            assert_eq!(
+                mgr.refresh(&tok, RefreshOptions::default()),
+                Err(Error::TokenInvalid)
+            );
+        }
+    }
+}
+
+#[test]
+fn retention_ttl_covers_lagging_verifier_through_cache_expiry() {
+    let leeway = 120;
+    let ahead = Arc::new(FixedClock::new(NOW));
+    let behind = Arc::new(FixedClock::new(NOW - leeway));
+    let shared = Arc::new(InMemoryStorage::new(ahead.clone()));
+    let mut cfg = CoreConfig::default();
+    cfg.leeway = leeway;
+    cfg.ttl = Some(1);
+    cfg.refresh_ttl = Some(1);
+    let writer = manager(cfg.clone(), ahead.clone(), shared.clone());
+    let reader = manager(cfg, behind.clone(), shared);
+    let tok = writer.encode(&gate_claims("skew-ttl", NOW, NOW + 60)).unwrap();
+    writer.invalidate(&tok, false).unwrap();
+
+    // Advance writer clock to exp + leeway + 120: a verifier lagging by `leeway` is at exp + 120
+    // (still within its own leeway window for exp=NOW+60 + leeway=120 = NOW+180) and must still
+    // observe the blacklist entry before cache expiry.
+    ahead.set(NOW + 60 + 2 * leeway);
+    behind.set(NOW + 60 + leeway);
+    assert_eq!(reader.decode(&tok, true), Err(Error::TokenBlacklisted));
+    assert_eq!(
+        reader.refresh(&tok, RefreshOptions::default()),
+        Err(Error::TokenBlacklisted)
+    );
 }

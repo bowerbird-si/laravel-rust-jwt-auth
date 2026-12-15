@@ -6,7 +6,7 @@ use laravel::{
     container::Registrar,
     http::{IntoMiddleware, Middleware, MiddlewareGroup, Next, Request, Response},
 };
-use laravel_rust_http::auth::RequestUser;
+use laravel_rust_http::auth::{AuthCache, RequestUser};
 
 use crate::{Error, JwtClaims, JwtGuard, JwtSubject, Payload, RefreshOptions, Token};
 
@@ -36,6 +36,9 @@ fn attach_token(mut response: Response, token: &Token) -> Response {
 #[derive(Clone)]
 struct VerifiedUser<U>(U);
 
+#[derive(Clone)]
+struct JwtInstalledUser;
+
 struct VerifiedGuard<U>(PhantomData<fn() -> U>);
 
 impl<U: Authenticatable> RequestGuard for VerifiedGuard<U> {
@@ -61,6 +64,7 @@ async fn install_principal<U: Authenticatable>(
     request.extensions_mut().remove::<RequestUser<U>>();
     request.extensions_mut().remove::<JwtClaims>();
     request.extensions_mut().insert(VerifiedUser(user));
+    request.extensions_mut().insert(JwtInstalledUser);
     request.extensions_mut().insert(JwtClaims(payload));
     // Laravel forgets the cached session Auth<U> before installing RequestUser<U>.
     Authenticate::via::<VerifiedGuard<U>>()
@@ -116,6 +120,11 @@ middleware!(
     "Authenticates opportunistically, like PHP `jwt.check`.",
     |guard, request, next| {
         request.extensions_mut().remove::<JwtClaims>();
+        if request.extensions_mut().remove::<JwtInstalledUser>().is_some() {
+            request.extensions_mut().remove::<RequestUser<P::User>>();
+            request.extensions_mut().remove::<VerifiedUser<P::User>>();
+            request.extensions_mut().insert(AuthCache::default());
+        }
         match guard.authenticate(&request).await {
             Ok((_, payload, user)) => install_principal(request, user, payload, next).await,
             Err(Error::Storage) => Ok(Response::new("Service Unavailable").with_status(503)),

@@ -79,7 +79,7 @@ Every diverged row in [`parity.toml`](../parity.toml) is listed here:
 
 1. **Typed services instead of PHP class strings (`config.providers`, `provider.publish_and_lumen`):** Register `JwtAuthServiceProvider<P>` and configure storage, parser chains, or keyrings with typed Rust builders instead of `config/jwt.php` class-name strings, `vendor:publish`, Lumen bindings, or Octane facade clearing.
 2. **No legacy Namshi driver (`jwt.namshi_provider`):** Signing and verification use pure-Rust RustCrypto crates matching `Lcobucci` and `lcobucci/jwt` 5.7.0.
-3. **Fail-closed revocation (`config.show_black_list_exception`):** When `blacklist_enabled` is `true`, revoked tokens always return `Error::TokenBlacklisted`. Errors are returned to callers.
+3. **Fail-closed revocation (`config.show_black_list_exception`, `manager.decode_blacklist_bypass`):** When `blacklist_enabled` is `true`, public `decode` (including `decode_without_blacklist`) always rejects revoked tokens with `Error::TokenBlacklisted`. Errors are returned to callers.
 4. **No Lumen route parser (`parser.lumen_route_params`):** Use `RouteParams` for Laravel for Rust route parameter extraction.
 5. **Stateless `once` and `once_using_id` (`guard.once_stateless`):** `JwtGuard::once`, `once_using_id`, and `by_id` return `Ok(Option<User>)` directly without mutating per-guard session state.
 6. **Consistent `iat` leeway:** Configured `leeway` is applied consistently to `exp`, `nbf`, `iat`, and `refresh_ttl` during decode and validation.
@@ -88,10 +88,12 @@ Every diverged row in [`parity.toml`](../parity.toml) is listed here:
 8. **Explicit tokens (`jwt.stateful_token_holder`, `jwt.auth_facade`):** Use `JwtGuard<P>` and `JwtManager` for credential lookup, issuance, and validation. Pass a `Token` explicitly. Use `from_subject` to issue and `Payload::get` to look up a claim.
 9. **Application events and claim types (`guard.events`, `claims.factory_extend`):** Use typed guard and middleware results to dispatch application events. Validate custom `serde_json::Value` claims in your application.
 10. **Reserved claims and subject locking (`claims.custom_and_overwrite`, `claims.subject_lock_prv`):** Reserved issuance keys are rejected in subject and inline claims. The default requires `prv` when subject locking is enabled. Set `JWT_ALLOW_UNBOUND_SUBJECT=true` to accept tokens that omit it during migration.
-11. **Passphrase input:** Use `--passphrase-file PATH`, `--passphrase-file -` for stdin, or `--ask-passphrase` with `jwt:generate-certs`.
+11. **Passphrase input:** Use `--ask-passphrase` or the Rust-specific `--passphrase-file PATH` (`--passphrase-file -` for stdin) with `jwt:generate-certs`. The PHP CLI `--passphrase` literal argument is omitted.
+12. **HTTP headers, body input, and encrypted cookies:** `AuthHeaders` reads HTTP headers in the Laravel adapter (while the core `HttpRequestView` trait also supports alternate server variables). Body token extraction (`InputSource`) reads input already loaded by application middleware (`Request::load_input`). When `decrypt_cookies` is `true`, Laravel for Rust verifies name-bound cookies via `laravel_rust_http::cookie::decrypt_value`.
 
 ## Migration traps
 
+- **Tokens carrying `aud`:** By default, a token carrying an `aud` claim requires a matching entry in `JWT_AUDIENCE` (per RFC 7519 §4.1.3), even if the PHP application previously did not validate audiences. Configure `JWT_AUDIENCE` before verifying PHP tokens that include `aud`.
 - **Programmatic `Env` and `JWT_TTL=null`:** In `.env` files or process environment variables, `JWT_TTL=null` or `JWT_TTL=` disables expiry as in PHP. When constructing a programmatic `laravel::config::Env` in tests, pass `"none"` because `Env` strips blank and `null` literals.
 - **Subject model name (`prv`):** Tokens issued by PHP compute `prv` as `sha1(get_class($user))` (for example `App\Models\User`). Return that exact string from `JwtSubject::jwt_subject_model()` if Rust and PHP services share tokens with `lock_subject = true`.
 - **Short secrets and 1024-bit RSA keys:** `HS256`, `HS384`, and `HS512` require at least 32, 48, and 64 bytes respectively, and RSA keys require 2048 to 8192 bits. Rotate shorter keys before migrating.

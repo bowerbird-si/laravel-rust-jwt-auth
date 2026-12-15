@@ -91,14 +91,6 @@ impl<P: UserProvider> JwtGuard<P> {
         self.logout(&self.token(request)?, force_forever).await
     }
 
-    /// Rotates the token, like PHP `JWTGuard::refresh`.
-    pub async fn refresh(&self, token: &Token, mut options: RefreshOptions) -> Result<Token, Error> {
-        let mut claims = self.claims.clone();
-        claims.extend(options.extra_claims);
-        options.extra_claims = claims;
-        self.manager.refresh(token, options).await
-    }
-
     /// Revokes the token, like PHP `JWTGuard::invalidate`.
     pub async fn invalidate(&self, token: &Token, force_forever: bool) -> Result<(), Error> {
         self.manager.invalidate(token, force_forever).await
@@ -200,9 +192,24 @@ where
         }
     }
 
+    /// Rotates the token after verifying its subject binding, like PHP `JWTGuard::refresh`.
+    pub async fn refresh(&self, token: &Token, mut options: RefreshOptions) -> Result<Token, Error> {
+        let payload = self.manager.decode_for_refresh(token).await?;
+        self.verify_subject_for_payload(&payload).await?;
+        let mut claims = self.claims.clone();
+        claims.extend(options.extra_claims);
+        options.extra_claims = claims;
+        self.manager.refresh(token, options).await
+    }
+
     pub(crate) async fn authenticate(&self, request: &Request) -> Result<(Token, Payload, P::User), Error> {
         let token = self.token(request)?;
         let payload = self.manager.decode(&token).await?;
+        let user = self.verify_subject_for_payload(&payload).await?;
+        Ok((token, payload, user))
+    }
+
+    async fn verify_subject_for_payload(&self, payload: &Payload) -> Result<P::User, Error> {
         let subject = payload
             .sub()
             .filter(|value| !value.is_null())
@@ -215,11 +222,11 @@ where
         let user = self.by_id(&id).await?.ok_or(Error::UserNotDefined)?;
         if !self
             .manager
-            .check_subject_model(&payload, user.jwt_subject_model())
+            .check_subject_model(payload, user.jwt_subject_model())
         {
             return Err(Error::TokenInvalid);
         }
-        Ok((token, payload, user))
+        Ok(user)
     }
 }
 

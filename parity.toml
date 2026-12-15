@@ -447,13 +447,23 @@ tests = [
 
 [[ability]]
 id = "manager.encode_decode"
-upstream = "Manager::encode and decode. Rust decode enforces the enabled blacklist, including through the explicit decode_without_blacklist compatibility entry point."
+upstream = "Manager::encode and Manager::decode"
 status = "covered"
 core = true
 tests = [
   "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
   "crates/laravel-rust-jwt-auth-core/tests/security.rs::debug_and_errors_redact_sensitive_data",
   "conformance/fixtures/manager-and-blacklist.json#manager-invalidate-and-reject",
+]
+
+[[ability]]
+id = "manager.decode_blacklist_bypass"
+upstream = "Manager::decode($token, $checkBlacklist = false) skips blacklist checking"
+status = "diverged"
+core = false
+reason = "When blacklist_enabled is true, public decode always checks revocation (including decode_without_blacklist) to keep verification fail-closed."
+tests = [
+  "crates/laravel-rust-jwt-auth-core/tests/conformance.rs::manager_and_blacklist",
 ]
 
 [[ability]]
@@ -577,7 +587,7 @@ tests = [
 
 [[ability]]
 id = "parser.input_source"
-upstream = "Http\\Parser\\InputSource extracts a body token. Laravel middleware calls Request::load_input first."
+upstream = "Http\\Parser\\InputSource extracts a body token; in Laravel for Rust the application loads request input via Request::load_input middleware before extraction"
 status = "covered"
 core = false
 tests = [

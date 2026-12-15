@@ -95,6 +95,7 @@ enum Entry {
 pub struct CacheBlacklistStorage {
     repository: Repository,
     initialized: AtomicBool,
+    require_existing_generation: bool,
     initialize: Mutex<()>,
 }
 
@@ -104,6 +105,17 @@ impl CacheBlacklistStorage {
         Self {
             repository,
             initialized: AtomicBool::new(false),
+            require_existing_generation: false,
+            initialize: Mutex::new(()),
+        }
+    }
+
+    /// Joins an already-provisioned blacklist namespace without creating a new generation on miss.
+    pub fn with_existing_generation(repository: Repository) -> Self {
+        Self {
+            repository,
+            initialized: AtomicBool::new(false),
+            require_existing_generation: true,
             initialize: Mutex::new(()),
         }
     }
@@ -144,7 +156,7 @@ impl CacheBlacklistStorage {
             self.initialized.store(true, Ordering::Release);
             return Ok(generation);
         }
-        if initialized {
+        if initialized || self.require_existing_generation {
             return Err(Error::Storage);
         }
 
