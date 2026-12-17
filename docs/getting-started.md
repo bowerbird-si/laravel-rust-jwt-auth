@@ -5,7 +5,7 @@ Install `laravel-rust-jwt-auth`, generate a signing secret, register the service
 ## Prerequisites
 
 - Rust 1.99 or newer (edition 2024).
-- A `laravel-rust` 0.3 application with a `UserProvider` and a user type implementing `Authenticatable`.
+- A `laravel-rust` 0.4 application with a `UserProvider` and a user type implementing `Authenticatable`.
 
 ## Installation
 
@@ -19,8 +19,8 @@ Or add the dependency directly:
 
 ```toml
 [dependencies]
-laravel-rust-jwt-auth = "0.1"
-laravel-rust = { version = "0.3", default-features = false }
+laravel-rust-jwt-auth = "0.2"
+laravel-rust = { version = "0.4", default-features = false }
 ```
 
 If you only need signing, verification, claims validation, and in-memory blacklisting without Laravel for Rust, add `laravel-rust-jwt-auth-core` instead:
