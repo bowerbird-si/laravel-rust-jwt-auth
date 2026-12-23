@@ -1,7 +1,7 @@
 # laravel-rust-jwt-auth
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-jwt-auth/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-jwt-auth/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-jwt-auth?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-jwt-auth) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-jwt-auth?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-jwt-auth) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20112%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-jwt-auth/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-jwt-auth/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-jwt-auth?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-jwt-auth) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-jwt-auth?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-jwt-auth) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%20112%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT AND BSD-3-Clause](https://img.shields.io/badge/licence-MIT%20AND%20BSD--3--Clause-blue?style=flat)](#status-and-licence) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Rust port of [`php-open-source-saver/jwt-auth`](https://github.com/PHP-Open-Source-Saver/jwt-auth): JWT authentication guard, token signing, refresh, blacklisting, and HTTP parsers.
@@ -9,14 +9,14 @@ Rust port of [`php-open-source-saver/jwt-auth`](https://github.com/PHP-Open-Sour
 It aims to produce the same output as the PHP package on Laravel for Rust, and is tested against fixtures
 that PHP itself generates.
 
-**Status:** in development, not released yet.
+**Status:** alpha.
 
 ## Quick start
 
 ```toml
 [dependencies]
-laravel-rust-jwt-auth = "0.2"
-laravel-rust = { version = "0.4", default-features = false }
+laravel-rust-jwt-auth = "0.3"
+laravel-rust = { version = "0.5", default-features = false }
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
@@ -172,7 +172,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-jwt-auth` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
+| `laravel-rust-jwt-auth` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
 | `laravel-rust-jwt-auth-core` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 
@@ -199,6 +199,13 @@ Based on [php-open-source-saver/jwt-auth](https://github.com/PHP-Open-Source-Sav
 
 ## Status and licence
 
-Maintenance status: active. MIT licensed, see [LICENSE](LICENSE).
+Maintenance status: active.
+
+<!-- kit:licence -->
+Licence: `MIT AND BSD-3-Clause`. The [MIT licence](LICENSE) covers the code.
+
+- `laravel-rust-jwt-auth`: `MIT AND BSD-3-Clause`. See [NOTICE](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/crates/laravel-rust-jwt-auth/NOTICE) and [LICENSES/](https://github.com/bowerbird-si/laravel-rust-jwt-auth/tree/main/crates/laravel-rust-jwt-auth/LICENSES/) for bundled data.
+- `laravel-rust-jwt-auth-core`: `MIT AND BSD-3-Clause`. See [NOTICE](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/crates/laravel-rust-jwt-auth-core/NOTICE) and [LICENSES/](https://github.com/bowerbird-si/laravel-rust-jwt-auth/tree/main/crates/laravel-rust-jwt-auth-core/LICENSES/) for bundled data.
+<!-- /kit:licence -->
 
 Community package, not affiliated with Laravel.
