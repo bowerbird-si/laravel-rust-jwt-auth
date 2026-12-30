@@ -6,6 +6,8 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
 ### Changed
 
 - **Breaking:** The provider omits token parser keys from flashed form data. Key, passphrase and dotenv paths must refer to regular files.

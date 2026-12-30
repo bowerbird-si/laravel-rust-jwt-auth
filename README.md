@@ -177,7 +177,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/
 <!-- /kit:compatibility -->
 
 <!-- kit:counts -->
-65 tests · 112 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
+67 tests · 112 PHP fixtures · 3 fuzz targets (counted by `kit readme`)
 <!-- /kit:counts -->
 
 <!-- kit:related -->
@@ -202,10 +202,10 @@ Based on [php-open-source-saver/jwt-auth](https://github.com/PHP-Open-Source-Sav
 Maintenance status: active.
 
 <!-- kit:licence -->
-Licence: `MIT AND BSD-3-Clause`. The [MIT licence](LICENSE) covers the code.
+Licence: `MIT AND BSD-3-Clause`. See the [MIT licence](LICENSE).
 
-- `laravel-rust-jwt-auth`: `MIT AND BSD-3-Clause`. See [NOTICE](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/crates/laravel-rust-jwt-auth/NOTICE) and [LICENSES/](https://github.com/bowerbird-si/laravel-rust-jwt-auth/tree/main/crates/laravel-rust-jwt-auth/LICENSES/) for bundled data.
-- `laravel-rust-jwt-auth-core`: `MIT AND BSD-3-Clause`. See [NOTICE](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/crates/laravel-rust-jwt-auth-core/NOTICE) and [LICENSES/](https://github.com/bowerbird-si/laravel-rust-jwt-auth/tree/main/crates/laravel-rust-jwt-auth-core/LICENSES/) for bundled data.
+- `laravel-rust-jwt-auth`: `MIT AND BSD-3-Clause`. See [NOTICE](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/crates/laravel-rust-jwt-auth/NOTICE) and [LICENSES/](https://github.com/bowerbird-si/laravel-rust-jwt-auth/tree/main/crates/laravel-rust-jwt-auth/LICENSES/) for third-party licences.
+- `laravel-rust-jwt-auth-core`: `MIT AND BSD-3-Clause`. See [NOTICE](https://github.com/bowerbird-si/laravel-rust-jwt-auth/blob/main/crates/laravel-rust-jwt-auth-core/NOTICE) and [LICENSES/](https://github.com/bowerbird-si/laravel-rust-jwt-auth/tree/main/crates/laravel-rust-jwt-auth-core/LICENSES/) for third-party licences.
 <!-- /kit:licence -->
 
 Community package, not affiliated with Laravel.
