@@ -6,6 +6,28 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+### Changed
+
+- **Breaking:** The provider omits token parser keys from flashed form data. Key, passphrase and dotenv paths must refer to regular files.
+
+### Migration from 0.4
+
+Use a regular file for command input, or select standard input explicitly for the passphrase.
+
+Before:
+
+```sh
+jwt:generate-certs --passphrase-file named-pipe
+```
+
+After:
+
+```sh
+jwt:generate-certs --passphrase-file -
+```
+
+Custom parsers can implement `TokenParser::input_key` to identify their form field.
+
 ## [0.4.0] - 2026-12-27
 
 Requires `laravel-rust` 0.7 (was 0.5).

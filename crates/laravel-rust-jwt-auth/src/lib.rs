@@ -6,6 +6,7 @@
 
 mod commands;
 mod config;
+mod files;
 mod guard;
 mod http_parser;
 mod manager;

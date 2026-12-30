@@ -1,4 +1,4 @@
-use std::{borrow::Cow, fmt, fs, path::Path};
+use std::{borrow::Cow, fmt, path::Path};
 
 use laravel::config::Env;
 use laravel_rust_core::config::dotenv;
@@ -116,7 +116,7 @@ impl JwtConfig {
             let source = self.private_key.as_deref().ok_or(Error::InvalidKey)?;
             let owned;
             let pem = if let Some(path) = source.strip_prefix("file://") {
-                owned = Zeroizing::new(fs::read_to_string(path).map_err(|_| Error::InvalidKey)?);
+                owned = Zeroizing::new(crate::files::read_regular(path).map_err(|_| Error::InvalidKey)?);
                 owned.as_str()
             } else {
                 source.as_str()
@@ -136,7 +136,7 @@ impl JwtConfig {
         if self.core.algo.is_asymmetric() {
             let source = self.public_key.as_deref().ok_or(Error::InvalidKey)?;
             let pem = match source.strip_prefix("file://") {
-                Some(path) => Cow::Owned(fs::read_to_string(path).map_err(|_| Error::InvalidKey)?),
+                Some(path) => Cow::Owned(crate::files::read_regular(path).map_err(|_| Error::InvalidKey)?),
                 None => Cow::Borrowed(source),
             };
             VerifyingKey::from_pem(self.core.algo, &pem)

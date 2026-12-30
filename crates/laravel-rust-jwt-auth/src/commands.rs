@@ -202,7 +202,7 @@ fn read_passphrase(path: &Path) -> laravel::Result<Zeroizing<String>> {
     let read = if path == Path::new("-") {
         io::stdin().lock().read_to_string(&mut value)
     } else {
-        let mut file = fs::File::open(path)
+        let mut file = crate::files::open_regular(path)
             .map_err(|_| laravel::Error::msg("JWT passphrase file could not be opened."))?;
         file.read_to_string(&mut value)
     };
@@ -230,7 +230,7 @@ fn file_reference(path: &Path) -> laravel::Result<String> {
 }
 
 fn read_env(path: &Path) -> laravel::Result<Zeroizing<String>> {
-    match fs::read_to_string(path) {
+    match crate::files::read_regular(path) {
         Ok(contents) => Ok(Zeroizing::new(contents)),
         Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(Zeroizing::new(String::new())),
         Err(_) => Err(file_error()),

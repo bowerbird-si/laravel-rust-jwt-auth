@@ -27,3 +27,9 @@ For vulnerability reporting and supported versions, see [SECURITY.md](../SECURIT
 ## Parser verification
 
 The three fuzz targets exercise compact JWS decoding, authorization-header extraction, and the production JSON claims visitor and validator. Integration tests cover query, body, route, and cookie extraction in Laravel, including cookie-name binding and malformed ciphertext. The committed corpora support seed replay. Sustained fuzzing requires running the targets under libFuzzer for a continuing campaign.
+
+## Form input and files
+
+The provider excludes `token` and the configured parser keys from flashed input. Implement `TokenParser::input_key` when a custom parser reads a form field. Use regular files for PEM keys, dotenv and passphrases. For piped passphrases, pass `--passphrase-file -`.
+
+Renewal completes before the handler runs. With zero grace and shared atomic revocation storage, only the request that wins rotation reaches the handler.

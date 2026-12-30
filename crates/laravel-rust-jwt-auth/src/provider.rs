@@ -116,6 +116,10 @@ impl<P: UserProvider> ServiceProvider for JwtAuthServiceProvider<P> {
     }
 
     fn register(&self, app: &mut Registrar) {
+        app.errors().dont_flash(["token"]);
+        if let Some(parser) = &self.parser {
+            app.errors().dont_flash(parser.input_keys());
+        }
         app.commands()
             .add::<JwtSecretCommand>()
             .add::<JwtGenerateCertsCommand>();

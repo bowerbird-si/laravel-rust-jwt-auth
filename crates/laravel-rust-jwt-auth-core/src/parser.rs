@@ -37,6 +37,11 @@ pub trait TokenSource {
 
 /// Candidate extraction corresponding to PHP `Contracts\Http\Parser`.
 pub trait TokenParser: Send + Sync {
+    /// Names the PHP parser input to omit from old form data, for example `Some("access")`.
+    fn input_key(&self) -> Option<&str> {
+        None
+    }
+
     /// Extracts a candidate, like PHP `Parser::parse`. The chain validates its structure.
     fn parse<'a>(&self, request: &'a dyn TokenSource) -> Result<Option<Cow<'a, str>>, Error>;
 }
@@ -112,6 +117,10 @@ macro_rules! named_parser {
         }
 
         impl TokenParser for $name {
+            fn input_key(&self) -> Option<&str> {
+                Some(&self.0)
+            }
+
             fn parse<'a>(&self, request: &'a dyn TokenSource) -> Result<Option<Cow<'a, str>>, Error> {
                 Ok(request.$getter(&self.0).map(Cow::Borrowed))
             }
@@ -190,6 +199,11 @@ pub struct ParserChain {
 }
 
 impl ParserChain {
+    /// Lists PHP parser keys for Laravel's old input exclusions, as in `chain.input_keys()`.
+    pub fn input_keys(&self) -> impl Iterator<Item = &str> {
+        self.chain.iter().filter_map(|parser| parser.input_key())
+    }
+
     /// Creates the PHP-configured parser order with the designated cookie name and decryption policy.
     pub fn new(config: &CoreConfig, decryptor: Option<Arc<CookieDecryptor>>) -> Result<Self, Error> {
         let mut cookies = Cookies::new(&config.cookie_key_name);
@@ -243,5 +257,19 @@ impl ParserChain {
 impl Default for ParserChain {
     fn default() -> Self {
         Self::with_cookies(Cookies::default(), DEFAULT_MAX_TOKEN_BYTES)
+    }
+}
+
+#[cfg(test)]
+mod input_tests {
+    use super::*;
+    #[test]
+    fn custom_input_keys() {
+        let mut chain = ParserChain::default();
+        chain.set_chain(vec![
+            Box::new(InputSource::new("access")),
+            Box::new(QueryString::new("auth")),
+        ]);
+        assert_eq!(chain.input_keys().collect::<Vec<_>>(), ["access", "auth"]);
     }
 }

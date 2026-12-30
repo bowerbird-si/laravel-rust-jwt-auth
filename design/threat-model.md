@@ -105,3 +105,5 @@ Fuzz targets in `fuzz/` exercise these inputs.
 3. `fuzz_payload_validate`: arbitrary bytes fed to the production bounded JSON visitor before `PayloadValidator` and claim comparisons.
 
 Committed seed corpora live under `fuzz/corpus/<target>/`. Seed replay exercises a fixed corpus. Sustained fuzzing uses libFuzzer to generate new inputs. Laravel integration tests cover query, body, route, and cookie extraction, including name-bound cookie decryption.
+
+The provider registers token field names with the framework's old input exclusions. Key, passphrase and dotenv file reads check the opened handle and use nonblocking open on Unix. Writes go through staged regular files.
