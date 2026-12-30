@@ -2042,6 +2042,7 @@ dependencies = [
  "laravel-rust-core",
  "laravel-rust-http",
  "laravel-rust-jwt-auth-core",
+ "libc",
  "serde",
  "serde_json",
  "sha2",
